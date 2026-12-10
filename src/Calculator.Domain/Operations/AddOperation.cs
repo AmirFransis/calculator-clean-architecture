@@ -1,4 +1,4 @@
-﻿namespace Calculator.Domain.Operations;
+namespace Calculator.Domain.Operations;
 
 public sealed class AddOperation : OperationBase
 {
