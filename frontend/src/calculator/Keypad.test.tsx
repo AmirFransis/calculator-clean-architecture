@@ -183,6 +183,20 @@ describe('Keypad: pending and AC cancel', () => {
     expect(container.querySelector('.pc-calc')).not.toHaveAttribute('aria-busy')
   })
 
+  it('renders a static "…" dot row next to the spinner for reduced-motion users', async () => {
+    calculateMock.mockReturnValue(deferred().promise)
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '1', 'Plus', '1', 'Equals')
+
+    const equals = screen.getByRole('button', { name: 'Equals, calculating' })
+    const dots = equals.querySelector('.pc-dots')
+    expect(dots).toHaveTextContent('…')
+    expect(dots).toHaveAttribute('aria-hidden', 'true')
+    expect(equals.querySelector('.pc-spinner')).toHaveAttribute('aria-hidden', 'true')
+  })
+
   it('ignores every key except AC while pending', async () => {
     const request = deferred()
     calculateMock.mockReturnValue(request.promise)
