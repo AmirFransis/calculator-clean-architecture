@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Calculator.Application\Calculator.Application.csproj" />
+  </ItemGroup>
+
+</Project>
