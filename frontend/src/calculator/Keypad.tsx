@@ -290,6 +290,10 @@ export function Keypad() {
                 <>
                   <span className="pc-label">{key.label}</span>
                   <span className="pc-spinner" aria-hidden="true" />
+                  {/* Shown instead of the spinner under prefers-reduced-motion. */}
+                  <span className="pc-dots" aria-hidden="true">
+                    …
+                  </span>
                 </>
               ) : (
                 key.label

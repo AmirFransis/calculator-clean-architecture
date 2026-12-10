@@ -275,6 +275,31 @@
   }
 }
 
+.pc-dots {
+  display: none;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+/* Reduced motion: no transitions, no press scale, and a static "…" instead of the rotating spinner. */
+@media (prefers-reduced-motion: reduce) {
+  .pc-key,
+  .pc-copy {
+    transition: none;
+  }
+  .pc-key:active,
+  .pc-key.is-pressed {
+    transform: none;
+  }
+  .pc-key--eq[aria-busy='true'] .pc-spinner {
+    display: none;
+    animation: none;
+  }
+  .pc-key--eq[aria-busy='true'] .pc-dots {
+    display: block;
+  }
+}
+
 /* Visible focus: keyboard only, 2px surface gap then a 2px focus ring. Never removed. */
 .pc-key:focus {
   outline: none;
