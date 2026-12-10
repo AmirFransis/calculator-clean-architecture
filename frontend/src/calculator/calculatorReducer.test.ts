@@ -146,7 +146,7 @@ describe('calculatorReducer: equals, pending and responses', () => {
 
   it('gives every request a new id', () => {
     const first = pending()
-    const second = apply(first, { type: 'resolved', requestId: first.requestId, result: '3' }, '+', '1', '=')
+    const second = apply(first, 'AC', '7', '+', '1', '=')
     expect(second.requestId).toBeGreaterThan(first.requestId)
   })
 

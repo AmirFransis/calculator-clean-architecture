@@ -107,8 +107,27 @@ export function calculatorReducer(state: State, action: Action): State {
     }
 
     case 'enteringRight': {
+      if (action.type === 'equals') {
+        return {
+          phase: 'pending',
+          request: { left: state.left, operation: state.operator, right: normalize(state.entry) },
+          then: 'show',
+          requestId: state.requestId + 1,
+        }
+      }
       const entry = edit(state.entry, action)
       return entry === null ? state : { ...state, entry }
+    }
+
+    case 'pending': {
+      // Only AC (handled above) works while a request is in flight; responses must match its id.
+      if (action.type === 'resolved' && action.requestId === state.requestId) {
+        return { phase: 'result', request: state.request, result: action.result, requestId: state.requestId }
+      }
+      if (action.type === 'failed' && action.requestId === state.requestId) {
+        return { phase: 'error', request: state.request, message: action.message, requestId: state.requestId }
+      }
+      return state
     }
 
     default:
@@ -124,26 +143,37 @@ export function displayValue(state: State): string {
     case 'entering': return state.entry
     case 'operator': return state.left
     case 'enteringRight': return state.entry
-    default: return ''
+    case 'pending': return state.request.right
+    case 'result': return state.result
+    case 'error': return ''
   }
 }
+
+const fullExpression = (request: CalculationRequest) =>
+  `${request.left} ${SYMBOLS[request.operation]} ${request.right} =`
 
 export function expressionText(state: State): string {
   switch (state.phase) {
     case 'operator':
     case 'enteringRight':
       return `${state.left} ${SYMBOLS[state.operator]}`
+    case 'pending':
+    case 'result':
+      return fullExpression(state.request)
+    case 'error':
+      return state.request ? fullExpression(state.request) : ''
     default:
       return ''
   }
 }
 
-export function pendingRequest(_state: State): CalculationRequest | null {
-  return null
+/** The request the UI must send, or null when nothing is in flight. */
+export function pendingRequest(state: State): CalculationRequest | null {
+  return state.phase === 'pending' ? state.request : null
 }
 
-export function errorMessage(_state: State): string | null {
-  return null
+export function errorMessage(state: State): string | null {
+  return state.phase === 'error' ? state.message : null
 }
 
 /** The operator whose key shows as pressed: only until the next number is typed. */
