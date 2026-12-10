@@ -84,6 +84,22 @@
   line-height: var(--line-result);
 }
 
+/* Error: danger-soft panel with a danger border; the main line becomes icon + short copy. */
+.pc-display.is-error {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
+
+.pc-error {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--danger);
+  font-size: var(--font-error);
+  font-weight: 500;
+  line-height: var(--line-result);
+}
+
 /* -------------------------------------------------------------------- keys */
 
 .pc-keys {

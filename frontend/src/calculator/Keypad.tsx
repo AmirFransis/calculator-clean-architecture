@@ -3,6 +3,7 @@ import { calculate } from '../api'
 import {
   calculatorReducer,
   displayText,
+  errorMessage,
   expressionText,
   initialState,
   isPending,
@@ -13,7 +14,7 @@ import {
   type Operator,
 } from './calculatorReducer'
 import { errorCopy } from './errorCopy'
-import { BackspaceIcon } from './icons'
+import { BackspaceIcon, WarningIcon } from './icons'
 import './Keypad.css'
 
 type KeyRole = 'digit' | 'op' | 'eq'
@@ -94,21 +95,31 @@ export function Keypad() {
   const [state, dispatch] = useReducer(calculatorReducer, initialState)
   const selected = selectedOperator(state)
   const pending = isPending(state)
+  const error = errorMessage(state)
 
   useCalculationRequest(pendingRequest(state), state.requestId, dispatch)
 
   return (
     <div className="pc-calc" aria-busy={pending || undefined}>
-      <div className="pc-display">
+      <div className={`pc-display${error ? ' is-error' : ''}`}>
         <div className="pc-top">
           <div className="pc-expr" data-testid="expression">
             {expressionText(state)}
           </div>
         </div>
         <div className="pc-main">
-          <div className="pc-scroll" role="status" aria-live="polite" aria-atomic="true">
-            <span className="pc-value">{displayText(state)}</span>
-          </div>
+          {error ? (
+            <div className="pc-scroll" role="alert">
+              <span className="pc-error">
+                <WarningIcon />
+                <span>{error}</span>
+              </span>
+            </div>
+          ) : (
+            <div className="pc-scroll" role="status" aria-live="polite" aria-atomic="true">
+              <span className="pc-value">{displayText(state)}</span>
+            </div>
+          )}
         </div>
       </div>
 
