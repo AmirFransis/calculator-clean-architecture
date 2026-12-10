@@ -1,10 +1,11 @@
-import { Calculator } from './Calculator'
+import { Keypad } from './calculator/Keypad'
 
 function App() {
   return (
     <main className="app">
-      <h1>Calculator</h1>
-      <Calculator />
+      {/* The design has no visible title; the heading stays for screen-reader navigation. */}
+      <h1 className="visually-hidden">Calculator</h1>
+      <Keypad />
     </main>
   )
 }
