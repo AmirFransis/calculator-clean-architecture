@@ -1,10 +1,11 @@
-import { useEffect, useReducer, type Dispatch, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, type Dispatch, type ReactNode } from 'react'
 import { calculate } from '../api'
 import {
   calculatorReducer,
   displayText,
   errorMessage,
   expressionText,
+  canCopy,
   initialState,
   isPending,
   pendingRequest,
@@ -14,6 +15,7 @@ import {
   type Operator,
 } from './calculatorReducer'
 import { errorCopy } from './errorCopy'
+import { chooseFit, type Fit } from './fit'
 import { BackspaceIcon, WarningIcon } from './icons'
 import './Keypad.css'
 
@@ -91,11 +93,46 @@ function useCalculationRequest(request: CalculationRequest | null, requestId: nu
   }, [request, requestId, dispatch])
 }
 
+/**
+ * Fits the main line: steps the font down (48 → 34 → 24px) until the value fits, then lets it
+ * scroll sideways. A result shows its start first; typed input shows its end (the latest digit).
+ * Re-fits when the value changes and when the line is resized.
+ */
+function useMainLineFit(text: string, showStart: boolean) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [fit, setFit] = useState<Fit>({ size: 'lg', overflow: false })
+
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element) return undefined
+
+    const refit = () => {
+      const next = chooseFit((size) => {
+        element.dataset.size = size
+        return { scrollWidth: element.scrollWidth, clientWidth: element.clientWidth }
+      })
+      element.dataset.size = next.size
+      if (next.overflow) element.scrollLeft = showStart ? 0 : element.scrollWidth
+      setFit((current) => (current.size === next.size && current.overflow === next.overflow ? current : next))
+    }
+
+    refit()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(refit)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [text, showStart])
+
+  return { ref, fit }
+}
+
 export function Keypad() {
   const [state, dispatch] = useReducer(calculatorReducer, initialState)
   const selected = selectedOperator(state)
   const pending = isPending(state)
   const error = errorMessage(state)
+  const text = displayText(state)
+  const { ref: mainLineRef, fit } = useMainLineFit(text, canCopy(state))
 
   useCalculationRequest(pendingRequest(state), state.requestId, dispatch)
 
@@ -116,8 +153,18 @@ export function Keypad() {
               </span>
             </div>
           ) : (
-            <div className="pc-scroll" role="status" aria-live="polite" aria-atomic="true">
-              <span className="pc-value">{displayText(state)}</span>
+            <div
+              ref={mainLineRef}
+              className="pc-scroll"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              data-size={fit.size}
+              data-overflow={fit.overflow || undefined}
+              tabIndex={fit.overflow ? 0 : undefined}
+              aria-label={fit.overflow ? 'Result, scrolls sideways' : undefined}
+            >
+              <span className="pc-value">{text}</span>
             </div>
           )}
         </div>

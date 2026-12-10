@@ -82,6 +82,27 @@
   text-align: right;
   font-size: var(--font-result-xl);
   line-height: var(--line-result);
+  border-radius: var(--radius-sm);
+}
+
+/* Too wide? Step down 48 -> 34 -> 24px (measured in Keypad.tsx), then scroll sideways. */
+.pc-scroll[data-size='md'] {
+  font-size: var(--font-result-md);
+}
+.pc-scroll[data-size='sm'] {
+  font-size: var(--font-result-sm);
+}
+.pc-scroll[data-overflow='true'] {
+  /* Start-aligned so the whole number is reachable by scrolling; Keypad.tsx positions it. */
+  text-align: left;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.pc-scroll:focus {
+  outline: none;
+}
+.pc-scroll:focus-visible {
+  box-shadow: 0 0 0 2px var(--surface-display), 0 0 0 4px var(--focus);
 }
 
 /* Error: danger-soft panel with a danger border; the main line becomes icon + short copy. */
