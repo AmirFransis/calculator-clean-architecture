@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   calculatorReducer,
+  canCopy,
+  copyValue,
+  displayText,
   displayValue,
+  isPending,
   errorMessage,
   expressionText,
   initialState,
@@ -280,5 +284,47 @@ describe('calculatorReducer: errors', () => {
     expect(expressionText(state)).toBe('12 ÷ 0 =')
     expect(apply(state, '3').phase).toBe('entering')
     expect(selectedOperator(apply(state, '3'))).toBeNull()
+  })
+})
+
+describe('calculatorReducer: selectors', () => {
+  const MINUS = '−'
+
+  it('displays negative numbers with the real minus sign (U+2212)', () => {
+    expect(displayText(run('5', '±'))).toBe(`${MINUS}5`)
+    expect(displayText(run('±'))).toBe(`${MINUS}0`)
+    expect(displayText(run('1', '2'))).toBe('12')
+  })
+
+  it('keeps the ASCII hyphen in the raw value sent to the API', () => {
+    expect(displayValue(run('5', '±'))).toBe('-5')
+    expect(pendingRequest(run('5', '±', '+', '1', '='))).toEqual({ left: '-5', operation: 'add', right: '1' })
+  })
+
+  it('uses real signs for negative operands in the expression line', () => {
+    expect(expressionText(run('5', '±', '+'))).toBe(`${MINUS}5 +`)
+    expect(expressionText(run('3', '×', '2', '±', '='))).toBe(`3 × ${MINUS}2 =`)
+    expect(expressionText(run('2', '−', '7'))).toBe(`2 ${MINUS}`)
+  })
+
+  it('displays a negative result with U+2212 and copies it with the ASCII hyphen', () => {
+    const state = resolve(run('2', '−', '7', '='), '-5')
+    expect(displayText(state)).toBe(`${MINUS}5`)
+    expect(copyValue(state)).toBe('-5')
+  })
+
+  it('allows copying only while a result is shown', () => {
+    const result = resolve(run('1', '+', '1', '='), '2')
+    expect(canCopy(result)).toBe(true)
+    expect(canCopy(initialState)).toBe(false)
+    expect(canCopy(run('1', '+'))).toBe(false)
+    expect(canCopy(run('1', '+', '1', '='))).toBe(false)
+    expect(canCopy(fail(run('1', '÷', '0', '='), 'Division by zero'))).toBe(false)
+    expect(copyValue(initialState)).toBeNull()
+  })
+
+  it('reports the pending state', () => {
+    expect(isPending(run('1', '+', '1', '='))).toBe(true)
+    expect(isPending(run('1', '+', '1'))).toBe(false)
   })
 })

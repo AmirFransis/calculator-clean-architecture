@@ -190,6 +190,22 @@ export function expressionText(state: State): string {
   }
 }
 
+export function displayText(_state: State): string {
+  return ''
+}
+
+export function copyValue(_state: State): string | null {
+  return null
+}
+
+export function canCopy(_state: State): boolean {
+  return false
+}
+
+export function isPending(_state: State): boolean {
+  return false
+}
+
 /** The request the UI must send, or null when nothing is in flight. */
 export function pendingRequest(state: State): CalculationRequest | null {
   return state.phase === 'pending' ? state.request : null
