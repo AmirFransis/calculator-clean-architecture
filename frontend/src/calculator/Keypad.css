@@ -1,0 +1,164 @@
+/*
+ * Pill Calculator keypad. Visual spec: design/README.md and the linked design system.
+ * Colours, spacing, radii and sizes come only from ../styles/tokens.css. The type scale
+ * (not part of tokens.css) is defined here from the spec's type table.
+ */
+@import '../styles/tokens.css';
+
+.pc-calc {
+  --font-result-xl: 48px;
+  --font-result-md: 34px;
+  --font-result-sm: 24px;
+  --font-error: 20px;
+  --font-expression: 18px;
+  --font-key: 20px;
+  --font-caption: 13px;
+  --line-result: 56px;
+  --line-small: 24px;
+
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--calc-width);
+  margin: 0 auto;
+  padding: var(--space-5);
+  display: grid;
+  gap: var(--space-4);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-calc);
+  font-family: var(--font-sans);
+}
+
+.pc-calc *,
+.pc-calc *::before,
+.pc-calc *::after {
+  box-sizing: border-box;
+}
+
+/* ------------------------------------------------------------------ display */
+
+.pc-display {
+  height: var(--display-height); /* never changes between states, so the keypad never jumps */
+  padding: var(--space-4) var(--space-5);
+  display: grid;
+  grid-template-rows: var(--line-small) 1fr;
+  align-content: space-between;
+  background: var(--surface-display);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pc-expr {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  color: var(--ink-muted);
+  font-size: var(--font-expression);
+  line-height: var(--line-small);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pc-main {
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+}
+
+.pc-scroll {
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap; /* one line, always */
+  text-align: right;
+  font-size: var(--font-result-xl);
+  line-height: var(--line-result);
+}
+
+/* -------------------------------------------------------------------- keys */
+
+.pc-keys {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-3);
+}
+
+.pc-key {
+  height: var(--key-height);
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font: 500 var(--font-key) / var(--line-small) var(--font-sans);
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 120ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pc-key--wide {
+  grid-column: span 2;
+}
+
+.pc-key--digit {
+  background: var(--key-digit);
+  color: var(--ink);
+}
+.pc-key--digit:hover {
+  background: var(--key-digit-hover);
+}
+.pc-key--digit:active {
+  background: var(--key-digit-pressed);
+}
+
+.pc-key--op {
+  background: var(--key-op);
+  color: var(--on-key-op);
+}
+.pc-key--op:hover {
+  background: var(--key-op-hover);
+}
+.pc-key--op:active,
+.pc-key--op[aria-pressed='true'] {
+  background: var(--key-op-pressed); /* selected operator stays pressed until the next number */
+}
+
+.pc-key--eq {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.pc-key--eq:hover {
+  background: var(--accent-hover);
+}
+.pc-key--eq:active {
+  background: var(--accent-pressed);
+}
+
+.pc-key:active {
+  transform: scale(0.97);
+}
+
+/* Visible focus: keyboard only, 2px surface gap then a 2px focus ring. Never removed. */
+.pc-key:focus {
+  outline: none;
+}
+.pc-key:focus-visible {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus);
+}
+
+/* Smaller screens: keys drop to 52px, everything else stays. */
+@media (max-width: 379.98px) {
+  .pc-key {
+    height: 52px;
+  }
+}
