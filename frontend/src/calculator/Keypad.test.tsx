@@ -1,7 +1,7 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { calculate } from '../api'
+import { calculate, type CalculationOutcome } from '../api'
 import { Keypad } from './Keypad'
 
 vi.mock('../api', () => ({ calculate: vi.fn() }))
@@ -146,5 +146,83 @@ describe('Keypad: calculating through the API', () => {
 
     expect(calculateMock.mock.calls[0][0]).toEqual({ left: '0.1', operation: 'add', right: '0.2' })
     expect(await screen.findByText('0.3')).toBeInTheDocument()
+  })
+})
+
+/** A calculate() result the test resolves by hand. */
+function deferred() {
+  let resolve!: (outcome: CalculationOutcome) => void
+  const promise = new Promise<CalculationOutcome>((r) => (resolve = r))
+  return { promise, resolve }
+}
+
+describe('Keypad: pending and AC cancel', () => {
+  beforeEach(() => {
+    calculateMock.mockReset()
+  })
+
+  it('marks "=" busy and disabled, and the calculator busy, while the request runs', async () => {
+    const request = deferred()
+    calculateMock.mockReturnValue(request.promise)
+    const user = userEvent.setup()
+    const { container } = render(<Keypad />)
+
+    await press(user, '1', '2', 'Divide', '4', 'Equals')
+
+    const equals = screen.getByRole('button', { name: 'Equals, calculating' })
+    expect(equals).toHaveAttribute('aria-busy', 'true')
+    expect(equals).toHaveAttribute('aria-disabled', 'true')
+    expect(container.querySelector('.pc-calc')).toHaveAttribute('aria-busy', 'true')
+    expect(mainLine()).toHaveTextContent('4') // the main line keeps the previous value
+
+    await act(async () => request.resolve({ ok: true, result: '3' }))
+
+    const idle = screen.getByRole('button', { name: 'Equals' })
+    expect(idle).not.toHaveAttribute('aria-busy')
+    expect(idle).not.toHaveAttribute('aria-disabled')
+    expect(container.querySelector('.pc-calc')).not.toHaveAttribute('aria-busy')
+  })
+
+  it('ignores every key except AC while pending', async () => {
+    const request = deferred()
+    calculateMock.mockReturnValue(request.promise)
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '1', '2', 'Divide', '4', 'Equals')
+    await press(user, 'Equals, calculating', '5', 'Plus', 'Backspace', 'Plus or minus', 'Decimal point')
+
+    expect(calculateMock).toHaveBeenCalledTimes(1)
+    expect(mainLine()).toHaveTextContent('4')
+    expect(expressionLine()).toHaveTextContent('12 ÷ 4 =')
+  })
+
+  it('cancels with AC: aborts the request and resets to "0"', async () => {
+    const request = deferred()
+    calculateMock.mockReturnValue(request.promise)
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '1', '2', 'Divide', '4', 'Equals')
+    const signal = calculateMock.mock.calls[0][1]
+    await press(user, 'All clear')
+
+    expect(signal?.aborted).toBe(true)
+    expect(mainLine()).toHaveTextContent('0')
+    expect(expressionLine()).toHaveTextContent('')
+    expect(screen.getByRole('button', { name: 'Equals' })).not.toHaveAttribute('aria-busy')
+  })
+
+  it('discards a response that arrives after AC', async () => {
+    const request = deferred()
+    calculateMock.mockReturnValue(request.promise)
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '1', '2', 'Divide', '4', 'Equals', 'All clear')
+    await act(async () => request.resolve({ ok: true, result: '3' }))
+
+    expect(mainLine()).toHaveTextContent('0')
+    expect(expressionLine()).toHaveTextContent('')
   })
 })
