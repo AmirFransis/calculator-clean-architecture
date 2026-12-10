@@ -7,10 +7,19 @@ export interface CalculationRequest {
   right: string
 }
 
-/** Never throws: every failure (HTTP or network) comes back as `{ ok: false }`. */
+/**
+ * Never throws: every failure (HTTP or network) comes back as `{ ok: false }`.
+ * `status` is the HTTP status, or undefined when no response arrived (network error, abort).
+ */
 export type CalculationOutcome =
   | { ok: true; result: string }
-  | { ok: false; title: string; detail: string | undefined; fieldErrors: Record<string, string[]> }
+  | {
+      ok: false
+      status: number | undefined
+      title: string
+      detail: string | undefined
+      fieldErrors: Record<string, string[]>
+    }
 
 interface ProblemDetails {
   title?: string
@@ -18,16 +27,17 @@ interface ProblemDetails {
   errors?: Record<string, string[]>
 }
 
-export async function calculate(request: CalculationRequest): Promise<CalculationOutcome> {
+export async function calculate(request: CalculationRequest, signal?: AbortSignal): Promise<CalculationOutcome> {
   let response: Response
   try {
     response = await fetch('/api/calculations', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
+      signal,
     })
   } catch {
-    return failure('Could not reach the calculator service.')
+    return failure(undefined, 'Could not reach the calculator service.')
   }
 
   if (response.ok) {
@@ -37,10 +47,10 @@ export async function calculate(request: CalculationRequest): Promise<Calculatio
 
   const problem = await readProblem(response)
   if (!problem?.title) {
-    return failure(`Request failed (HTTP ${response.status}).`)
+    return failure(response.status, `Request failed (HTTP ${response.status}).`)
   }
 
-  return failure(problem.title, problem.detail, problem.errors)
+  return failure(response.status, problem.title, problem.detail, problem.errors)
 }
 
 async function readProblem(response: Response): Promise<ProblemDetails | undefined> {
@@ -52,9 +62,10 @@ async function readProblem(response: Response): Promise<ProblemDetails | undefin
 }
 
 function failure(
+  status: number | undefined,
   title: string,
   detail?: string,
   fieldErrors: Record<string, string[]> = {},
 ): CalculationOutcome {
-  return { ok: false, title, detail, fieldErrors }
+  return { ok: false, status, title, detail, fieldErrors }
 }
