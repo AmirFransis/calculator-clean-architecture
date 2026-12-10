@@ -18,6 +18,7 @@ import {
 import { errorCopy } from './errorCopy'
 import { copyToClipboard } from './copyToClipboard'
 import { chooseFit, type Fit } from './fit'
+import { actionForKey } from './keymap'
 import { BackspaceIcon, CheckIcon, CopyIcon, WarningIcon } from './icons'
 import './Keypad.css'
 
@@ -128,6 +129,23 @@ function useMainLineFit(text: string, showStart: boolean) {
   return { ref, fit }
 }
 
+/**
+ * Physical keyboard support, listening on the whole document because the calculator is the page.
+ * Handled keys get preventDefault (so "/" doesn't open Firefox quick find, for example).
+ */
+function useKeyboard(dispatch: Dispatch<Action>) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const action = actionForKey(event)
+      if (!action) return
+      event.preventDefault()
+      dispatch(action)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [dispatch])
+}
+
 const COPIED_MS = 1500
 
 /**
@@ -161,6 +179,7 @@ export function Keypad() {
   const { copy, copied } = useCopy(resultValue)
 
   useCalculationRequest(pendingRequest(state), state.requestId, dispatch)
+  useKeyboard(dispatch)
 
   return (
     <div className="pc-calc" aria-busy={pending || undefined}>
