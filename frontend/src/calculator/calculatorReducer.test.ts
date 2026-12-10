@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { displayValue, expressionText, initialState, selectedOperator } from './calculatorReducer'
+import {
+  calculatorReducer,
+  displayValue,
+  expressionText,
+  initialState,
+  selectedOperator,
+} from './calculatorReducer'
 import { digits, run } from './testKeys'
 
 describe('calculatorReducer: entry', () => {
@@ -56,5 +62,64 @@ describe('calculatorReducer: entry', () => {
 
   it('resets with AC', () => {
     expect(run('1', '2', 'AC')).toEqual(initialState)
+  })
+})
+
+describe('calculatorReducer: operators', () => {
+  it('commits the entry as the left operand and selects the operator', () => {
+    const state = run('1', '2', '÷')
+    expect(state.phase).toBe('operator')
+    expect(displayValue(state)).toBe('12')
+    expect(expressionText(state)).toBe('12 ÷')
+    expect(selectedOperator(state)).toBe('divide')
+  })
+
+  it('normalises the committed operand: trailing "." and negative zero', () => {
+    expect(expressionText(run('5', '.', '+'))).toBe('5 +')
+    expect(expressionText(run('±', '×'))).toBe('0 ×')
+    expect(expressionText(run('±', '.', '×'))).toBe('0 ×')
+  })
+
+  it('replaces the operator when another one is pressed straight away', () => {
+    const state = run('1', '2', '÷', '×')
+    expect(state.phase).toBe('operator')
+    expect(selectedOperator(state)).toBe('multiply')
+    expect(expressionText(state)).toBe('12 ×')
+  })
+
+  it('starts the right operand on the next digit and deselects the operator', () => {
+    const state = run('1', '2', '÷', '4')
+    expect(state.phase).toBe('enteringRight')
+    expect(displayValue(state)).toBe('4')
+    expect(expressionText(state)).toBe('12 ÷')
+    expect(selectedOperator(state)).toBeNull()
+  })
+
+  it('starts the right operand as "0." on the decimal point', () => {
+    expect(displayValue(run('1', '÷', '.'))).toBe('0.')
+  })
+
+  it('ignores backspace, plus/minus and equals while an operator is selected', () => {
+    const state = run('1', '2', '÷')
+    expect(run('1', '2', '÷', '⌫')).toEqual(state)
+    expect(run('1', '2', '÷', '±')).toEqual(state)
+    expect(run('1', '2', '÷', '=')).toEqual(state)
+  })
+
+  it('edits the right operand like the left one, with the same 28-digit cap', () => {
+    const max = '9'.repeat(28)
+    expect(displayValue(run('1', '+', ...digits(max), '9'))).toBe(max)
+    expect(displayValue(run('1', '+', '5', '±'))).toBe('-5')
+    expect(displayValue(run('1', '+', '5', '⌫'))).toBe('0')
+  })
+
+  it('ignores equals when only a number has been typed', () => {
+    const state = run('1', '2')
+    expect(calculatorReducer(state, { type: 'equals' })).toBe(state)
+  })
+
+  it('resets with AC from the operator and right-operand phases', () => {
+    expect(run('1', '÷', 'AC')).toEqual(initialState)
+    expect(run('1', '÷', '2', 'AC')).toEqual(initialState)
   })
 })
