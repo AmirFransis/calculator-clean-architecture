@@ -1,13 +1,17 @@
-import { useReducer, type ReactNode } from 'react'
+import { useEffect, useReducer, type Dispatch, type ReactNode } from 'react'
+import { calculate } from '../api'
 import {
   calculatorReducer,
   displayText,
   expressionText,
   initialState,
+  pendingRequest,
   selectedOperator,
   type Action,
+  type CalculationRequest,
   type Operator,
 } from './calculatorReducer'
+import { errorCopy } from './errorCopy'
 import { BackspaceIcon } from './icons'
 import './Keypad.css'
 
@@ -57,9 +61,39 @@ const KEYS: KeyDef[] = [
   { id: 'eq', label: '=', role: 'eq', action: { type: 'equals' }, ariaLabel: 'Equals' },
 ]
 
+/**
+ * Runs the reducer's pending request through api.ts. The cleanup aborts the fetch and ignores its
+ * outcome. That happens on AC (the request disappears from state) and on React StrictMode's
+ * development re-run. The reducer also drops responses whose id is stale.
+ */
+function useCalculationRequest(request: CalculationRequest | null, requestId: number, dispatch: Dispatch<Action>) {
+  useEffect(() => {
+    if (!request) return undefined
+
+    const controller = new AbortController()
+    let active = true
+
+    void calculate(request, controller.signal).then((outcome) => {
+      if (!active) return
+      dispatch(
+        outcome.ok
+          ? { type: 'resolved', requestId, result: outcome.result }
+          : { type: 'failed', requestId, message: errorCopy(outcome) },
+      )
+    })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [request, requestId, dispatch])
+}
+
 export function Keypad() {
   const [state, dispatch] = useReducer(calculatorReducer, initialState)
   const selected = selectedOperator(state)
+
+  useCalculationRequest(pendingRequest(state), state.requestId, dispatch)
 
   return (
     <div className="pc-calc">

@@ -101,8 +101,7 @@ describe('Keypad: calculating through the API', () => {
 
     expect(calculateMock).toHaveBeenCalledTimes(1)
     expect(calculateMock.mock.calls[0][0]).toEqual({ left: '12', operation: 'divide', right: '4' })
-    expect(await screen.findByText('3')).toBeInTheDocument()
-    expect(mainLine()).toHaveTextContent('3')
+    expect(await within(mainLine()).findByText('3')).toBeInTheDocument()
     expect(expressionLine()).toHaveTextContent('12 ÷ 4 =')
   })
 
@@ -135,7 +134,7 @@ describe('Keypad: calculating through the API', () => {
       { left: '12', operation: 'divide', right: '4' },
       { left: '3', operation: 'multiply', right: '2' },
     ])
-    expect(await screen.findByText('6')).toBeInTheDocument()
+    expect(await within(mainLine()).findByText('6')).toBeInTheDocument()
   })
 
   it('passes operands through as typed strings: 0.1 + 0.2 sends "0.1" and "0.2"', async () => {
