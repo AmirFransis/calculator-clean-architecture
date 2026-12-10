@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   calculatorReducer,
   displayValue,
+  errorMessage,
   expressionText,
   initialState,
+  pendingRequest,
   selectedOperator,
 } from './calculatorReducer'
-import { digits, run } from './testKeys'
+import { apply, digits, run, toAction } from './testKeys'
 
 describe('calculatorReducer: entry', () => {
   it('starts at "0" with an empty expression and no operator selected', () => {
@@ -121,5 +123,72 @@ describe('calculatorReducer: operators', () => {
   it('resets with AC from the operator and right-operand phases', () => {
     expect(run('1', '÷', 'AC')).toEqual(initialState)
     expect(run('1', '÷', '2', 'AC')).toEqual(initialState)
+  })
+})
+
+describe('calculatorReducer: equals, pending and responses', () => {
+  const pending = () => run('1', '2', '÷', '4', '=')
+
+  it('moves to pending with a string request and the full expression', () => {
+    const state = pending()
+    expect(state.phase).toBe('pending')
+    expect(pendingRequest(state)).toEqual({ left: '12', operation: 'divide', right: '4' })
+    expect(expressionText(state)).toBe('12 ÷ 4 =')
+  })
+
+  it('keeps the previous value on the main line while pending', () => {
+    expect(displayValue(pending())).toBe('4')
+  })
+
+  it('normalises the right operand in the request', () => {
+    expect(pendingRequest(run('1', '+', '5', '.', '='))).toEqual({ left: '1', operation: 'add', right: '5' })
+  })
+
+  it('gives every request a new id', () => {
+    const first = pending()
+    const second = apply(first, { type: 'resolved', requestId: first.requestId, result: '3' }, '+', '1', '=')
+    expect(second.requestId).toBeGreaterThan(first.requestId)
+  })
+
+  it.each(['1', '.', '⌫', '±', '+', '='] as const)('ignores "%s" while pending', (key) => {
+    const state = pending()
+    expect(calculatorReducer(state, toAction(key))).toBe(state)
+  })
+
+  it('cancels with AC while pending', () => {
+    const state = apply(pending(), 'AC')
+    expect(state.phase).toBe('entering')
+    expect(displayValue(state)).toBe('0')
+    expect(expressionText(state)).toBe('')
+  })
+
+  it('discards a response that arrives after AC', () => {
+    const before = pending()
+    const cancelled = apply(before, 'AC')
+    expect(apply(cancelled, { type: 'resolved', requestId: before.requestId, result: '3' })).toBe(cancelled)
+    expect(apply(cancelled, { type: 'failed', requestId: before.requestId, message: 'Division by zero' })).toBe(cancelled)
+  })
+
+  it('discards a stale response even after a new request has started', () => {
+    const first = pending()
+    const second = apply(first, 'AC', '7', '+', '1', '=')
+    const afterStale = apply(second, { type: 'resolved', requestId: first.requestId, result: '3' })
+    expect(afterStale).toBe(second)
+  })
+
+  it('shows the result when the current request resolves', () => {
+    const before = pending()
+    const state = apply(before, { type: 'resolved', requestId: before.requestId, result: '3' })
+    expect(state.phase).toBe('result')
+    expect(displayValue(state)).toBe('3')
+    expect(expressionText(state)).toBe('12 ÷ 4 =')
+  })
+
+  it('shows the error and keeps the expression when the current request fails', () => {
+    const before = run('8', '÷', '0', '=')
+    const state = apply(before, { type: 'failed', requestId: before.requestId, message: 'Division by zero' })
+    expect(state.phase).toBe('error')
+    expect(errorMessage(state)).toBe('Division by zero')
+    expect(expressionText(state)).toBe('8 ÷ 0 =')
   })
 })

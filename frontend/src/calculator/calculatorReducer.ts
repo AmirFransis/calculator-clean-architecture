@@ -138,6 +138,14 @@ export function expressionText(state: State): string {
   }
 }
 
+export function pendingRequest(_state: State): CalculationRequest | null {
+  return null
+}
+
+export function errorMessage(_state: State): string | null {
+  return null
+}
+
 /** The operator whose key shows as pressed: only until the next number is typed. */
 export function selectedOperator(state: State): Operator | null {
   return state.phase === 'operator' ? state.operator : null
