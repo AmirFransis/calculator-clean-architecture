@@ -325,3 +325,93 @@ describe('Keypad: minus sign', () => {
     expect(expressionLine()).toHaveTextContent('−5 + 1 =')
   })
 })
+
+/**
+ * jsdom has no layout, so the main line's widths are stubbed: the content is `widths[size]` wide
+ * at each font size (read from data-size) inside a 300px box.
+ */
+function stubMainLineWidths(widths: Record<'lg' | 'md' | 'sm', number>) {
+  vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    if (!this.classList.contains('pc-scroll')) return 0
+    return widths[(this.dataset.size as 'lg' | 'md' | 'sm') ?? 'lg']
+  })
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('pc-scroll') ? 300 : 0
+  })
+  return vi.spyOn(Element.prototype, 'scrollLeft', 'set')
+}
+
+describe('Keypad: long results', () => {
+  const ONE_THIRD = '0.3333333333333333333333333333'
+
+  beforeEach(() => {
+    calculateMock.mockReset()
+  })
+
+  it('keeps 48px and no scrolling when the value fits', () => {
+    stubMainLineWidths({ lg: 100, md: 80, sm: 60 })
+    render(<Keypad />)
+
+    expect(mainLine()).toHaveAttribute('data-size', 'lg')
+    expect(mainLine()).not.toHaveAttribute('tabindex')
+    expect(mainLine()).not.toHaveAttribute('aria-label')
+  })
+
+  it('steps down to 34px when the value only fits there', async () => {
+    stubMainLineWidths({ lg: 400, md: 290, sm: 200 })
+    calculateMock.mockResolvedValue({ ok: true, result: '123456789.123' })
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '1', 'Plus', '1', 'Equals')
+
+    await within(mainLine()).findByText('123456789.123')
+    expect(mainLine()).toHaveAttribute('data-size', 'md')
+    expect(mainLine()).not.toHaveAttribute('tabindex')
+  })
+
+  it('steps down to 24px, then scrolls a 28-digit result from its start, focusable and labelled', async () => {
+    const scrollLeft = stubMainLineWidths({ lg: 900, md: 640, sm: 450 })
+    calculateMock.mockResolvedValue({ ok: true, result: ONE_THIRD })
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '1', 'Divide', '3', 'Equals')
+
+    await within(mainLine()).findByText(ONE_THIRD)
+    expect(mainLine()).toHaveAttribute('data-size', 'sm')
+    expect(mainLine()).toHaveAttribute('data-overflow', 'true')
+    expect(mainLine()).toHaveAttribute('tabindex', '0')
+    expect(mainLine()).toHaveAttribute('aria-label', 'Result, scrolls sideways')
+    expect(scrollLeft).toHaveBeenLastCalledWith(0) // a result shows its start first
+  })
+
+  it('scrolls typed input to its end so the latest digit stays visible', async () => {
+    const scrollLeft = stubMainLineWidths({ lg: 900, md: 640, sm: 450 })
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '1', '2', '3')
+
+    expect(mainLine()).toHaveAttribute('data-overflow', 'true')
+    expect(scrollLeft).toHaveBeenLastCalledWith(450)
+  })
+
+  it('drops the focusability and label again once the value fits', async () => {
+    const widths = { lg: 900, md: 640, sm: 450 }
+    stubMainLineWidths(widths)
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '1', '2')
+    expect(mainLine()).toHaveAttribute('tabindex', '0')
+
+    widths.lg = 100
+    await press(user, 'All clear')
+
+    expect(mainLine()).toHaveAttribute('data-size', 'lg')
+    expect(mainLine()).not.toHaveAttribute('tabindex')
+    expect(mainLine()).not.toHaveAttribute('aria-label')
+    expect(mainLine()).not.toHaveAttribute('data-overflow')
+  })
+})
