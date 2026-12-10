@@ -86,3 +86,66 @@ describe('Keypad: rendering', () => {
     expect(screen.getByRole('button', { name: 'Multiply' })).toHaveTextContent('×')
   })
 })
+
+describe('Keypad: calculating through the API', () => {
+  beforeEach(() => {
+    calculateMock.mockReset()
+  })
+
+  it('sends one request with both operands as strings and shows the result', async () => {
+    calculateMock.mockResolvedValue({ ok: true, result: '3' })
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '1', '2', 'Divide', '4', 'Equals')
+
+    expect(calculateMock).toHaveBeenCalledTimes(1)
+    expect(calculateMock.mock.calls[0][0]).toEqual({ left: '12', operation: 'divide', right: '4' })
+    expect(await screen.findByText('3')).toBeInTheDocument()
+    expect(mainLine()).toHaveTextContent('3')
+    expect(expressionLine()).toHaveTextContent('12 ÷ 4 =')
+  })
+
+  it('chains from a result: 12 ÷ 4 = × 2 = sends 3 × 2', async () => {
+    calculateMock.mockResolvedValueOnce({ ok: true, result: '3' }).mockResolvedValueOnce({ ok: true, result: '6' })
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '1', '2', 'Divide', '4', 'Equals')
+    await screen.findByText('12 ÷ 4 =')
+    await press(user, 'Multiply', '2', 'Equals')
+
+    expect(calculateMock).toHaveBeenCalledTimes(2)
+    expect(calculateMock.mock.calls[1][0]).toEqual({ left: '3', operation: 'multiply', right: '2' })
+    expect(await screen.findByText('3 × 2 =')).toBeInTheDocument()
+    expect(mainLine()).toHaveTextContent('6')
+  })
+
+  it('evaluates before chaining: 12 ÷ 4 × 2 = sends 12 ÷ 4, then 3 × 2', async () => {
+    calculateMock.mockResolvedValueOnce({ ok: true, result: '3' }).mockResolvedValueOnce({ ok: true, result: '6' })
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '1', '2', 'Divide', '4', 'Multiply')
+    expect(await screen.findByText('3 ×')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Multiply' })).toHaveAttribute('aria-pressed', 'true')
+    await press(user, '2', 'Equals')
+
+    expect(calculateMock.mock.calls.map((call) => call[0])).toEqual([
+      { left: '12', operation: 'divide', right: '4' },
+      { left: '3', operation: 'multiply', right: '2' },
+    ])
+    expect(await screen.findByText('6')).toBeInTheDocument()
+  })
+
+  it('passes operands through as typed strings: 0.1 + 0.2 sends "0.1" and "0.2"', async () => {
+    calculateMock.mockResolvedValue({ ok: true, result: '0.3' })
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '0', 'Decimal point', '1', 'Plus', '0', 'Decimal point', '2', 'Equals')
+
+    expect(calculateMock.mock.calls[0][0]).toEqual({ left: '0.1', operation: 'add', right: '0.2' })
+    expect(await screen.findByText('0.3')).toBeInTheDocument()
+  })
+})
