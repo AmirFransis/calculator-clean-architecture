@@ -130,7 +130,7 @@ The UI follows the "Pill Calculator" design: [design/README.md](design/README.md
 | `styles/tokens.css` | A verbatim copy of `design/tokens.css`. A test fails if the two drift apart. |
 
 **Behaviour**
-- **Expression line:** it reads "9 ×" after the operator, then "9 × 9" while the second number is typed, and "9 × 9 =" after "=". The main line shows the number being typed.
+- **Expression line and main line:** after `9 ×` the expression line reads "9 ×". While the second number is typed it reads "9 × 7", and the main line keeps showing 9. The main line only changes when "=" brings the result (63), and the expression then reads "9 × 7 =".
 - **Chaining:** `12 ÷ 4 = × 2 =` continues from the result. `12 ÷ 4 × 2 =` evaluates `12 ÷ 4` first, then `3 × 2`. Each step is one API call with two operands.
 - **Pending "=":** the key shows a spinner (a static "…" under reduced motion) and is `aria-busy` and `aria-disabled`. Only **AC** works while a request is in flight. AC cancels: the fetch is aborted, and a response that still arrives is discarded, so the user is never stuck if the API hangs.
 - **Typed operands are capped at 28 digits**, so they always fit in `decimal` and the keypad can't produce a 400.
@@ -144,17 +144,17 @@ The UI follows the "Pill Calculator" design: [design/README.md](design/README.md
   | Anything else | "Something went wrong" |
 - **Long results** never wrap. The font steps down 48 → 34 → 24px until the value fits (measured, and re-fitted on resize), then the line scrolls sideways with a fade on the clipped edge. A result shows its start first; typed input shows its end.
 - **Copy button:** shown only with a result. It copies the raw value: "-5" with an ASCII hyphen, while the display shows "−5" with U+2212.
-- **Keyboard,** listening on the whole page: digits, `.` and `,`, `+ - * /` and `x`, `Enter` or `=`, `Backspace`, `Escape` or `Delete` (AC), and `F9` (±). Chords with Ctrl, Alt or Meta are left to the browser. Enter on a focused key activates that key. A physical key press flashes its on-screen pill.
+- **Keyboard,** listening on the whole page: digits, `.` and `,`, `+ - * /` and `x`, `Enter` or `=`, `Backspace`, and `Escape` or `Delete` (AC). Chords with Ctrl, Alt or Meta are left to the browser. Enter on a focused key activates that key. A physical key press flashes its on-screen pill.
 - **Accessibility:**
-  - Keys have spoken labels ("Plus or minus", "Divide" and so on).
+  - Keys have spoken labels ("All clear", "Divide" and so on).
   - The main line is `role="status"`, and the selected operator has `aria-pressed`.
   - Focus rings appear only on keyboard focus, and still show in forced-colors mode.
   - Light and dark themes follow the OS.
 
 **Deliberately different from the design**
-- The expression line shows the second number while it is typed ("9 × 9"); the spec keeps it at "9 ×" until "=". The change came from manual testing: with `9 × 9` the second 9 only replaced the identical first 9 on the main line, so it looked as if nothing had been typed.
+- The second number is typed on the expression line ("9 × 7"), and the main line keeps the first number until "=" shows the result. The spec puts the number being typed on the main line, with the expression line at "9 ×" until "=". The change came from manual testing: with the spec's behaviour the second number replaced the first on the main line before "=", which felt wrong, and with `9 × 9` it looked as if nothing had been typed.
 - `12 ÷ =` does nothing. The bundle computes `12 ÷ 12`.
-- ± on a result makes the negated value a new entry and clears the expression line. The bundle keeps it as the result.
+- **No ± key.** It was removed at the author's request, along with the spec's `F9` shortcut, and AC now spans two columns to fill the top row. Typed numbers are always positive; negative numbers come from results (`2 − 7 =` gives −5) and can be chained (`+ 1 =` sends `"-5"`).
 
 ## Testing
 
@@ -163,7 +163,7 @@ The UI follows the "Pill Calculator" design: [design/README.md](design/README.md
 | `Calculator.Domain.Tests` | 49 | 100% / 100% | Each strategy covers signs, identities, exact decimals, rounding, underflow, overflow and zero divisors. `OperationBase` is tested through a test-only subclass. |
 | `Calculator.Application.Tests` | 16 | 100% / 100% | Strategy dispatch, unknown and unregistered operations, duplicate registration, exception propagation, and the DI wiring through a real `ServiceCollection`. |
 | `Calculator.Api.Tests` | 51 | 98.9% / 96.2% | Integration tests through `WebApplicationFactory` and the real pipeline: 200s, every 400 and 422 path, a culture-independence check, and the 500 path. |
-| `frontend` (Vitest + Testing Library) | 158 | — | The reducer (57) and the pure helpers (keymap 26, errorCopy 9, fit 6) are unit-tested. `api.ts` (7) is tested with `fetch` stubbed. `Keypad` (50) and `App` (2) are tested with `api` mocked, using accessible queries (role, name). jsdom has no layout, so the long-result tests stub element widths. One test checks for token drift. |
+| `frontend` (Vitest + Testing Library) | 157 | — | The reducer (54) and the pure helpers (keymap 27, errorCopy 9, fit 6) are unit-tested. `api.ts` (7) is tested with `fetch` stubbed. `Keypad` (51) and `App` (2) are tested with `api` mocked, using accessible queries (role, name). jsdom has no layout, so the long-result tests stub element widths. One test checks for token drift. |
 
 Coverage is measured per layer by that layer's own test project; `./scripts/test.ps1` prints it.
 
