@@ -204,7 +204,8 @@
 .pc-key--digit:hover {
   background: var(--key-digit-hover);
 }
-.pc-key--digit:active {
+.pc-key--digit:active,
+.pc-key--digit.is-pressed {
   background: var(--key-digit-pressed);
 }
 
@@ -216,6 +217,7 @@
   background: var(--key-op-hover);
 }
 .pc-key--op:active,
+.pc-key--op.is-pressed,
 .pc-key--op[aria-pressed='true'] {
   background: var(--key-op-pressed); /* selected operator stays pressed until the next number */
 }
@@ -227,11 +229,14 @@
 .pc-key--eq:hover {
   background: var(--accent-hover);
 }
-.pc-key--eq:active {
+.pc-key--eq:active,
+.pc-key--eq.is-pressed {
   background: var(--accent-pressed);
 }
 
-.pc-key:active {
+/* :active for pointer presses; .is-pressed flashes for 120ms on a physical key press. */
+.pc-key:active,
+.pc-key.is-pressed {
   transform: scale(0.97);
 }
 

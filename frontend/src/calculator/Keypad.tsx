@@ -142,21 +142,50 @@ function useMainLineFit(text: string, showStart: boolean) {
   return { ref, fit, fades }
 }
 
+/** The on-screen key (KeyDef id) that a keyboard action corresponds to. */
+function keyIdFor(action: Action): string | null {
+  switch (action.type) {
+    case 'digit': return action.digit
+    case 'decimal': return 'dot'
+    case 'operator': return action.operator
+    case 'equals': return 'eq'
+    case 'backspace': return 'back'
+    case 'clear': return 'ac'
+    case 'toggleSign': return 'neg'
+    default: return null
+  }
+}
+
+const FLASH_MS = 120
+
 /**
  * Physical keyboard support, listening on the whole document because the calculator is the page.
- * Handled keys get preventDefault (so "/" doesn't open Firefox quick find, for example).
+ * Handled keys get preventDefault (so "/" doesn't open Firefox quick find, for example), and the
+ * matching on-screen pill flashes its pressed state for 120ms.
  */
 function useKeyboard(dispatch: Dispatch<Action>) {
+  const [flash, setFlash] = useState<{ id: string; at: number } | null>(null)
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const action = actionForKey(event)
       if (!action) return
       event.preventDefault()
       dispatch(action)
+      const id = keyIdFor(action)
+      if (id) setFlash({ id, at: event.timeStamp })
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [dispatch])
+
+  useEffect(() => {
+    if (!flash) return undefined
+    const timer = setTimeout(() => setFlash(null), FLASH_MS)
+    return () => clearTimeout(timer)
+  }, [flash])
+
+  return flash?.id ?? null
 }
 
 const COPIED_MS = 1500
@@ -192,7 +221,7 @@ export function Keypad() {
   const { copy, copied } = useCopy(resultValue)
 
   useCalculationRequest(pendingRequest(state), state.requestId, dispatch)
-  useKeyboard(dispatch)
+  const flashedKey = useKeyboard(dispatch)
 
   return (
     <div className="pc-calc" aria-busy={pending || undefined}>
@@ -248,7 +277,9 @@ export function Keypad() {
             <button
               key={key.id}
               type="button"
-              className={`pc-key pc-key--${key.role}${key.wide ? ' pc-key--wide' : ''}`}
+              className={`pc-key pc-key--${key.role}${key.wide ? ' pc-key--wide' : ''}${
+                flashedKey === key.id ? ' is-pressed' : ''
+              }`}
               aria-label={busy ? 'Equals, calculating' : key.ariaLabel}
               aria-pressed={key.operator ? selected === key.operator : undefined}
               aria-busy={busy || undefined}
