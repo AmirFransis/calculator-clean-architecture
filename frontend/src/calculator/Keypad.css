@@ -1,0 +1,342 @@
+/*
+ * Pill Calculator keypad. Visual spec: design/README.md and the linked design system.
+ * Colours, spacing, radii and sizes come only from ../styles/tokens.css. The type scale
+ * (not part of tokens.css) is defined here from the spec's type table.
+ */
+@import '../styles/tokens.css';
+
+.pc-calc {
+  --font-result-xl: 48px;
+  --font-result-md: 34px;
+  --font-result-sm: 24px;
+  --font-error: 20px;
+  --font-expression: 18px;
+  --font-key: 20px;
+  --font-caption: 13px;
+  --line-result: 56px;
+  --line-small: 24px;
+
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--calc-width);
+  margin: 0 auto;
+  padding: var(--space-5);
+  display: grid;
+  gap: var(--space-4);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-calc);
+  font-family: var(--font-sans);
+}
+
+.pc-calc *,
+.pc-calc *::before,
+.pc-calc *::after {
+  box-sizing: border-box;
+}
+
+/* ------------------------------------------------------------------ display */
+
+.pc-display {
+  height: var(--display-height); /* never changes between states, so the keypad never jumps */
+  padding: var(--space-4) var(--space-5);
+  display: grid;
+  grid-template-rows: var(--line-small) 1fr;
+  align-content: space-between;
+  background: var(--surface-display);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pc-expr {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  color: var(--ink-muted);
+  font-size: var(--font-expression);
+  line-height: var(--line-small);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Copy button: top-left, 32px, ink-muted icon; only rendered while a result is shown. */
+.pc-copy {
+  flex: none;
+  width: var(--icon-button);
+  height: var(--icon-button);
+  margin: calc((var(--line-small) - var(--icon-button)) / 2) 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+.pc-copy:hover {
+  background: var(--key-digit);
+}
+.pc-copy:focus {
+  outline: none;
+}
+.pc-copy:focus-visible {
+  box-shadow: 0 0 0 2px var(--surface-display), 0 0 0 4px var(--focus);
+  outline: 2px solid transparent; /* painted as a real ring in forced-colors mode */
+  outline-offset: 2px;
+}
+
+.pc-copied {
+  color: var(--ink-muted);
+  font-size: var(--font-caption);
+  white-space: nowrap;
+}
+.pc-copied:empty {
+  display: none;
+}
+
+.pc-main {
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+}
+
+.pc-scroll {
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap; /* one line, always */
+  text-align: right;
+  font-size: var(--font-result-xl);
+  line-height: var(--line-result);
+  border-radius: var(--radius-sm);
+}
+
+/* Too wide? Step down 48 -> 34 -> 24px (measured in Keypad.tsx), then scroll sideways. */
+.pc-scroll[data-size='md'] {
+  font-size: var(--font-result-md);
+}
+.pc-scroll[data-size='sm'] {
+  font-size: var(--font-result-sm);
+}
+.pc-scroll[data-overflow='true'] {
+  /* Start-aligned so the whole number is reachable by scrolling; Keypad.tsx positions it. */
+  text-align: left;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+/* Soft fade on each clipped edge, so it's clear there is more number to scroll to. */
+.pc-scroll.fade-r {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+}
+.pc-scroll.fade-l {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent);
+}
+.pc-scroll.fade-l.fade-r {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+
+.pc-scroll:focus {
+  outline: none;
+}
+.pc-scroll:focus-visible {
+  box-shadow: 0 0 0 2px var(--surface-display), 0 0 0 4px var(--focus);
+  outline: 2px solid transparent; /* painted as a real ring in forced-colors mode */
+  outline-offset: 2px;
+}
+
+/* Error: danger-soft panel with a danger border; the main line becomes icon + short copy. */
+.pc-display.is-error {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
+
+.pc-error {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--danger);
+  font-size: var(--font-error);
+  font-weight: 500;
+  line-height: var(--line-result);
+}
+
+/* -------------------------------------------------------------------- keys */
+
+.pc-keys {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-3);
+}
+
+.pc-key {
+  height: var(--key-height);
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font: 500 var(--font-key) / var(--line-small) var(--font-sans);
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 120ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pc-key--wide {
+  grid-column: span 2;
+}
+
+.pc-key--digit {
+  background: var(--key-digit);
+  color: var(--ink);
+}
+.pc-key--digit:hover {
+  background: var(--key-digit-hover);
+}
+.pc-key--digit:active,
+.pc-key--digit.is-pressed {
+  background: var(--key-digit-pressed);
+}
+
+.pc-key--op {
+  background: var(--key-op);
+  color: var(--on-key-op);
+}
+.pc-key--op:hover {
+  background: var(--key-op-hover);
+}
+.pc-key--op:active,
+.pc-key--op.is-pressed,
+.pc-key--op[aria-pressed='true'] {
+  background: var(--key-op-pressed); /* selected operator stays pressed until the next number */
+}
+
+.pc-key--eq {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.pc-key--eq:hover {
+  background: var(--accent-hover);
+}
+.pc-key--eq:active,
+.pc-key--eq.is-pressed {
+  background: var(--accent-pressed);
+}
+
+/* :active for pointer presses; .is-pressed flashes for 120ms on a physical key press. */
+.pc-key:active,
+.pc-key.is-pressed {
+  transform: scale(0.97);
+}
+
+/* Pending "=": the label is hidden and a spinner shows in on-accent. The fill stays accent so
+   the label contrast never drops, and presses are ignored. */
+.pc-key--eq {
+  position: relative;
+}
+.pc-spinner {
+  display: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+}
+.pc-key--eq[aria-busy='true'] {
+  cursor: progress;
+}
+.pc-key--eq[aria-busy='true'],
+.pc-key--eq[aria-busy='true']:hover,
+.pc-key--eq[aria-busy='true']:active {
+  background: var(--accent);
+  transform: none;
+}
+.pc-key--eq[aria-busy='true'] .pc-label {
+  display: none;
+}
+.pc-key--eq[aria-busy='true'] .pc-spinner {
+  display: block;
+  animation: pc-spin 0.8s linear infinite;
+}
+@keyframes pc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pc-dots {
+  display: none;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+/* Reduced motion: no transitions, no press scale, and a static "…" instead of the rotating spinner. */
+@media (prefers-reduced-motion: reduce) {
+  .pc-key,
+  .pc-copy {
+    transition: none;
+  }
+  .pc-key:active,
+  .pc-key.is-pressed {
+    transform: none;
+  }
+  .pc-key--eq[aria-busy='true'] .pc-spinner {
+    display: none;
+    animation: none;
+  }
+  .pc-key--eq[aria-busy='true'] .pc-dots {
+    display: block;
+  }
+}
+
+/* Visible focus: keyboard only, 2px surface gap then a 2px focus ring. Never removed. */
+.pc-key:focus {
+  outline: none;
+}
+.pc-key:focus-visible {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus);
+  /* Forced-colors mode drops box-shadow but paints a transparent outline in the system colour,
+     so a focus ring still shows there. */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+/* Forced colors (Windows High Contrast): backgrounds are replaced by system colours, so give
+   keys and the display visible edges, and mark the selected operator with Highlight. */
+@media (forced-colors: active) {
+  .pc-key,
+  .pc-display,
+  .pc-copy {
+    border: 1px solid ButtonText;
+  }
+  .pc-key[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .pc-display.is-error {
+    border: 2px solid CanvasText;
+  }
+}
+
+/* Smaller screens: keys drop to 52px, everything else stays. */
+@media (max-width: 379.98px) {
+  .pc-key {
+    height: 52px;
+  }
+}

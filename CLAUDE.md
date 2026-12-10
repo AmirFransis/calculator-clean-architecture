@@ -21,6 +21,7 @@ tests/Calculator.<Layer>.Tests  one test project per layer; frontend tests live 
   - All domain errors derive from `CalculationException`.
 - **Application:** `CalculatorService` resolves the operation by `OperationType` from the registered `OperationBase` instances. `AddCalculator()` registers everything.
 - **Api:** endpoints contain no logic. They bind, validate, call the service and return. Errors are mapped centrally by an `IExceptionHandler`, so endpoints have no try/catch.
+- **Frontend:** keypad behaviour lives in the pure reducer (`frontend/src/calculator/calculatorReducer.ts`). Every calculation goes through `api.ts`, so the frontend never does arithmetic and numbers stay strings (no `Number()`). Styles use only `styles/tokens.css`, a verbatim copy of `design/tokens.css` that a test keeps in sync.
 
 ## Domain rules
 - Use `decimal` everywhere, never `double` or `float`, for operands and results.
@@ -51,7 +52,7 @@ No production code without a failing test first. Order: Domain → Application �
 
 ## Commits
 Conventional Commits: `type(scope): summary`
-- Types: `test`, `feat`, `refactor`, `chore`, `docs`, `build`
+- Types: `test`, `feat`, `fix`, `style`, `refactor`, `chore`, `docs`, `build`
 - Scopes: `domain`, `application`, `api`, `frontend`, `scripts`
 - TDD steps get a suffix, `(red)` or `(green)`, for example:
   - `test(domain): divide by zero throws DivisionByZeroException (red)`
@@ -70,6 +71,10 @@ Conventional Commits: `type(scope): summary`
 | Frontend build | `cd frontend; npm run build` |
 
 Scripts are PowerShell and must work on both Windows PowerShell 5.1 and pwsh 7.
+
+Windows PowerShell 5.1 gotchas:
+- `Get-Content`/`Set-Content` default to the ANSI codepage and corrupt UTF-8 glyphs such as ÷ × − ±. Edit non-ASCII files with the editor tools.
+- Double quotes inside a here-string break native-command arguments. Write commit messages to a file and use `git commit -F <file>`.
 
 ## Submission
 - The ZIP must be **under 5 MB** and must not contain `node_modules/`, `bin/` or `obj/`.

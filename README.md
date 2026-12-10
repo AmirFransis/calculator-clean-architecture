@@ -23,7 +23,7 @@ A calculator for **add, subtract, multiply and divide**. It has a .NET 10 back e
 
 ```
  React (Vite) ──/api proxy──▶  Calculator.Api  ──▶  Calculator.Application  ──▶  Calculator.Domain
-  form + api.ts                  HTTP adapter         CalculatorService           OperationBase + 4 strategies
+  keypad + api.ts                HTTP adapter         CalculatorService           OperationBase + 4 strategies
                                  parse/validate       resolves strategy           domain exceptions
                                  ProblemDetails                                    (no dependencies)
 ```
@@ -40,7 +40,7 @@ Dependencies point inward only. The Domain references nothing, Application refer
 | `AddCalculator()` | Strategy registration lives next to the strategies, so the API's `Program.cs` needs one line. |
 | **Api** (Minimal API) | Thin HTTP adapter. It parses the string contract, calls the service and maps errors. It has no business logic. |
 | `ApiExceptionHandler` | Central mapping of exceptions to RFC 9457 ProblemDetails, so endpoints have no try/catch. |
-| **frontend** | Form, client-side validation and result display. `api.ts` is the only code that talks to the API. |
+| **frontend** | The "Pill Calculator" keypad. A pure reducer holds the state; `api.ts` is the only code that talks to the API, and every calculation goes through it. See [Frontend (keypad)](#frontend-keypad). |
 | Vite dev proxy | The browser calls `/api` on the same origin, so no CORS configuration is needed in development. |
 
 ### Deliberately not built
@@ -105,7 +105,7 @@ I kept the architecture pragmatic: no layer or abstraction without a reason.
    - Only plain decimal notation is accepted: an optional sign, digits, an optional decimal point, and surrounding whitespace.
    - Exponents, thousands separators, hex, `NaN` and `Infinity` are rejected.
    - Parsing and formatting always use `InvariantCulture`. A test runs the API under `de-DE` to prove it.
-   - The frontend mirrors the format for instant feedback, but the server is the authority. For example, out-of-range values come back as 400 field errors.
+   - The server is the authority. The keypad can only produce valid input anyway: it types plain digits, and it caps each typed operand at 28 digits so the value always fits in `decimal`. If a 400 ever arrives, the keypad shows "Number out of range".
 8. **Precision.**
    - Division rounds to `decimal`'s 28–29 significant digits, so `1/3` is `0.3333333333333333333333333333`.
    - Results smaller than 10⁻²⁸ round to 0.
@@ -115,6 +115,47 @@ I kept the architecture pragmatic: no layer or abstraction without a reason.
    - `RouteHandlerOptions.ThrowOnBadRequest` is on everywhere, so malformed bodies always become ProblemDetails and not a bare 400.
    - Unhandled exceptions never expose the developer exception page through the API.
 
+## Frontend (keypad)
+
+The UI follows the "Pill Calculator" design: [design/README.md](design/README.md), [design/tokens.css](design/tokens.css), and the full design system it links to. That spec is used **as a visual spec only**:
+- The design system's `bundle.js` does its own exact arithmetic (BigInt), so it is **not used**, and neither is its CSS.
+- Every calculation is one `POST /api/calculations` with two string operands, so the tested domain stays the single source of truth.
+- Numbers stay strings end to end; there is no `Number()` or `parseFloat` in the frontend.
+
+| Piece | Why it exists |
+|---|---|
+| `calculatorReducer.ts` | All keypad behaviour as a pure `useReducer` reducer (entry, operators, chaining, pending, errors), plus selectors for what the display shows. Unit-tested on its own. |
+| `Keypad.tsx` / `Keypad.css` | Renders the spec (layout, three key roles, every state) and runs the reducer's pending request through `api.ts`. |
+| `keymap.ts`, `fit.ts`, `errorCopy.ts` | Pure helpers for the keyboard map, the long-result font step-down, and error copy, each with its own tests. |
+| `styles/tokens.css` | A verbatim copy of `design/tokens.css`. A test fails if the two drift apart. |
+
+**Behaviour**
+- **Expression line and main line:** after `9 ×` the expression line reads "9 ×". While the second number is typed it reads "9 × 7", and the main line keeps showing 9. The main line only changes when "=" brings the result (63), and the expression then reads "9 × 7 =".
+- **Chaining:** `12 ÷ 4 = × 2 =` continues from the result. `12 ÷ 4 × 2 =` evaluates `12 ÷ 4` first, then `3 × 2`. Each step is one API call with two operands.
+- **Pending "=":** the key shows a spinner (a static "…" under reduced motion) and is `aria-busy` and `aria-disabled`. Only **AC** works while a request is in flight. AC cancels: the fetch is aborted, and a response that still arrives is discarded, so the user is never stuck if the API hangs.
+- **Typed operands are capped at 28 digits**, so they always fit in `decimal` and the keypad can't produce a 400.
+- **Errors** appear in the display panel with `role="alert"`. The next key clears them. Following the design's content rule (short, sentence case, no punctuation), raw server messages are never shown:
+
+  | Outcome | Display text |
+  |---|---|
+  | 422 | The server's title: "Division by zero" or "Result out of range" |
+  | 400 | "Number out of range" |
+  | No response | "Service unavailable" |
+  | Anything else | "Something went wrong" |
+- **Long results** never wrap. The font steps down 48 → 34 → 24px until the value fits (measured, and re-fitted on resize), then the line scrolls sideways with a fade on the clipped edge. A result shows its start first; typed input shows its end.
+- **Copy button:** shown only with a result. It copies the raw value: "-5" with an ASCII hyphen, while the display shows "−5" with U+2212.
+- **Keyboard,** listening on the whole page: digits, `.` and `,`, `+ - * /` and `x`, `Enter` or `=`, `Backspace`, and `Escape` or `Delete` (AC). Chords with Ctrl, Alt or Meta are left to the browser. Enter on a focused key activates that key. A physical key press flashes its on-screen pill.
+- **Accessibility:**
+  - Keys have spoken labels ("All clear", "Divide" and so on).
+  - The main line is `role="status"`, and the selected operator has `aria-pressed`.
+  - Focus rings appear only on keyboard focus, and still show in forced-colors mode.
+  - Light and dark themes follow the OS.
+
+**Deliberately different from the design**
+- The second number is typed on the expression line ("9 × 7"), and the main line keeps the first number until "=" shows the result. The spec puts the number being typed on the main line, with the expression line at "9 ×" until "=". The change came from manual testing: with the spec's behaviour the second number replaced the first on the main line before "=", which felt wrong, and with `9 × 9` it looked as if nothing had been typed.
+- `12 ÷ =` does nothing. The bundle computes `12 ÷ 12`.
+- **No ± key.** It was removed at the author's request, along with the spec's `F9` shortcut, and AC now spans two columns to fill the top row. Typed numbers are always positive; negative numbers come from results (`2 − 7 =` gives −5) and can be chained (`+ 1 =` sends `"-5"`).
+
 ## Testing
 
 | Suite | Tests | Coverage (line / branch) | Approach |
@@ -122,7 +163,7 @@ I kept the architecture pragmatic: no layer or abstraction without a reason.
 | `Calculator.Domain.Tests` | 49 | 100% / 100% | Each strategy covers signs, identities, exact decimals, rounding, underflow, overflow and zero divisors. `OperationBase` is tested through a test-only subclass. |
 | `Calculator.Application.Tests` | 16 | 100% / 100% | Strategy dispatch, unknown and unregistered operations, duplicate registration, exception propagation, and the DI wiring through a real `ServiceCollection`. |
 | `Calculator.Api.Tests` | 51 | 98.9% / 96.2% | Integration tests through `WebApplicationFactory` and the real pipeline: 200s, every 400 and 422 path, a culture-independence check, and the 500 path. |
-| `frontend` (Vitest + Testing Library) | 18 | — | `api.ts` is tested with `fetch` stubbed. The `Calculator` component is tested with `api` mocked, using accessible queries (label, role). |
+| `frontend` (Vitest + Testing Library) | 157 | — | The reducer (54) and the pure helpers (keymap 27, errorCopy 9, fit 6) are unit-tested. `api.ts` (7) is tested with `fetch` stubbed. `Keypad` (51) and `App` (2) are tested with `api` mocked, using accessible queries (role, name). jsdom has no layout, so the long-result tests stub element widths. One test checks for token drift. |
 
 Coverage is measured per layer by that layer's own test project; `./scripts/test.ps1` prints it.
 
@@ -142,7 +183,8 @@ src/
   Calculator.Api/            Program.cs, Calculations/ (endpoint, contracts, parser), ErrorHandling/
 tests/
   Calculator.Domain.Tests/  Calculator.Application.Tests/  Calculator.Api.Tests/
-frontend/                    Vite + React + TypeScript; src/api.ts, src/Calculator.tsx (+ tests)
+frontend/                    Vite + React + TypeScript; src/api.ts, src/calculator/ (reducer, Keypad, keymap, fit, errorCopy), src/styles/tokens.css
+design/                      the keypad's visual spec: README, design sheet, tokens.css
 scripts/                     run.ps1, test.ps1, package.ps1
 CLAUDE.md                    working conventions used during development
 ```
