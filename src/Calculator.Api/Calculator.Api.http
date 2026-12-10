@@ -1,0 +1,37 @@
+@baseUrl = http://localhost:5080
+
+### 200: exact decimal arithmetic -> { "result": "0.3" }
+POST {{baseUrl}}/api/calculations
+Content-Type: application/json
+
+{ "left": "0.1", "operation": "add", "right": "0.2" }
+
+### 200: repeating division, rounded to 28 places
+POST {{baseUrl}}/api/calculations
+Content-Type: application/json
+
+{ "left": "1", "operation": "divide", "right": "3" }
+
+### 422: division by zero
+POST {{baseUrl}}/api/calculations
+Content-Type: application/json
+
+{ "left": "10", "operation": "divide", "right": "0" }
+
+### 422: overflow (decimal.MaxValue * 2)
+POST {{baseUrl}}/api/calculations
+Content-Type: application/json
+
+{ "left": "79228162514264337593543950335", "operation": "multiply", "right": "2" }
+
+### 400: validation errors per field
+POST {{baseUrl}}/api/calculations
+Content-Type: application/json
+
+{ "left": "abc", "operation": "modulo", "right": "1e3" }
+
+### 400: malformed JSON
+POST {{baseUrl}}/api/calculations
+Content-Type: application/json
+
+{ not json
