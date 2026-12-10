@@ -175,12 +175,16 @@ export function displayValue(state: State): string {
 const fullExpression = (request: CalculationRequest) =>
   `${pretty(request.left)} ${SYMBOLS[request.operation]} ${pretty(request.right)} =`
 
-/** The secondary line: "12 ÷" while an operator is pending, "12 ÷ 4 =" after "=". */
+/**
+ * The secondary line: "12 ÷" right after the operator, "12 ÷ 4" while the second number is typed
+ * (so it stays visible even when it equals the first, e.g. 9 × 9), and "12 ÷ 4 =" after "=".
+ */
 export function expressionText(state: State): string {
   switch (state.phase) {
     case 'operator':
-    case 'enteringRight':
       return `${pretty(state.left)} ${SYMBOLS[state.operator]}`
+    case 'enteringRight':
+      return `${pretty(state.left)} ${SYMBOLS[state.operator]} ${pretty(state.entry)}`
     case 'pending':
     case 'result':
       return fullExpression(state.request)
