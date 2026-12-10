@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { calculate, type CalculationOutcome } from '../api'
@@ -488,5 +488,90 @@ describe('Keypad: copy button', () => {
 
     expect(execCommand).toHaveBeenCalledWith('copy')
     expect(await screen.findByText('Copied')).toBeInTheDocument()
+  })
+})
+
+describe('Keypad: keyboard', () => {
+  beforeEach(() => {
+    calculateMock.mockReset()
+  })
+
+  it('calculates from the keyboard anywhere on the page: 12/4 Enter', async () => {
+    calculateMock.mockResolvedValue({ ok: true, result: '3' })
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await user.keyboard('12/4{Enter}')
+
+    expect(calculateMock.mock.calls[0][0]).toEqual({ left: '12', operation: 'divide', right: '4' })
+    expect(await within(mainLine()).findByText('3')).toBeInTheDocument()
+  })
+
+  it('accepts "x" for multiply and "," for the decimal point', async () => {
+    calculateMock.mockResolvedValue({ ok: true, result: '7.5' })
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await user.keyboard('3x2,5=')
+
+    expect(calculateMock.mock.calls[0][0]).toEqual({ left: '3', operation: 'multiply', right: '2.5' })
+  })
+
+  it('toggles the sign with F9 and edits with Backspace', async () => {
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await user.keyboard('56{Backspace}{F9}')
+
+    expect(mainLine()).toHaveTextContent('−5')
+  })
+
+  it.each(['{Escape}', '{Delete}'])('clears with %s', async (clearKey) => {
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await user.keyboard(`12+3${clearKey}`)
+
+    expect(mainLine()).toHaveTextContent('0')
+    expect(expressionLine()).toHaveTextContent('')
+  })
+
+  it('ignores browser shortcuts such as Ctrl+- and Ctrl+1', async () => {
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await user.keyboard('{Control>}-1{/Control}')
+
+    expect(mainLine()).toHaveTextContent('0')
+    expect(expressionLine()).toHaveTextContent('')
+  })
+
+  it('lets Enter activate the focused key instead of pressing "="', async () => {
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '1', 'Plus')
+    screen.getByRole('button', { name: '7' }).focus()
+    await user.keyboard('{Enter}')
+
+    expect(mainLine()).toHaveTextContent('7')
+    expect(calculateMock).not.toHaveBeenCalled()
+  })
+
+  it('prevents the browser default for handled keys only', () => {
+    render(<Keypad />)
+
+    expect(fireEvent.keyDown(document.body, { key: '/' })).toBe(false) // handled: default prevented
+    expect(fireEvent.keyDown(document.body, { key: 'Tab' })).toBe(true) // not handled: default kept
+  })
+
+  it('stops listening when unmounted', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<Keypad />)
+    unmount()
+
+    await user.keyboard('5')
+
+    expect(fireEvent.keyDown(document.body, { key: '5' })).toBe(true)
   })
 })
