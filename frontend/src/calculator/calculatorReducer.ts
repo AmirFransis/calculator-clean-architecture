@@ -147,8 +147,14 @@ export function calculatorReducer(state: State, action: Action): State {
       return state // "=" and backspace do nothing on a result
     }
 
-    default:
-      return state
+    case 'error': {
+      // The next key clears the error. Digits and "." also start a new entry; other keys only clear.
+      if (action.type === 'digit' || action.type === 'decimal') {
+        return { phase: 'entering', entry: edit('0', action)!, requestId: state.requestId }
+      }
+      if (action.type === 'resolved' || action.type === 'failed') return state
+      return { ...initialState, requestId: state.requestId }
+    }
   }
 }
 
