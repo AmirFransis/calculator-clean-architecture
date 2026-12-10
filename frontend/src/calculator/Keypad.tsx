@@ -51,11 +51,13 @@ const op = (operator: Operator, label: string, ariaLabel: string): KeyDef => ({
   operator,
 })
 
-/** Spec layout: AC ⌫ ± ÷ / 7 8 9 × / 4 5 6 − / 1 2 3 + / 0 (wide) . = */
+/**
+ * Layout: AC (wide) ⌫ ÷ / 7 8 9 × / 4 5 6 − / 1 2 3 + / 0 (wide) . =
+ * The spec's ± key was removed at the author's request; AC spans two columns to fill the row.
+ */
 const KEYS: KeyDef[] = [
-  { id: 'ac', label: 'AC', role: 'op', action: { type: 'clear' }, ariaLabel: 'All clear' },
+  { id: 'ac', label: 'AC', role: 'op', action: { type: 'clear' }, ariaLabel: 'All clear', wide: true },
   { id: 'back', label: <BackspaceIcon />, role: 'op', action: { type: 'backspace' }, ariaLabel: 'Backspace' },
-  { id: 'neg', label: '±', role: 'op', action: { type: 'toggleSign' }, ariaLabel: 'Plus or minus' },
   op('divide', '÷', 'Divide'),
   digit('7'), digit('8'), digit('9'),
   op('multiply', '×', 'Multiply'),
@@ -151,7 +153,6 @@ function keyIdFor(action: Action): string | null {
     case 'equals': return 'eq'
     case 'backspace': return 'back'
     case 'clear': return 'ac'
-    case 'toggleSign': return 'neg'
     default: return null
   }
 }

@@ -25,12 +25,11 @@ const COMMANDS: Record<string, Action> = {
   Backspace: { type: 'backspace' },
   Escape: { type: 'clear' },
   Delete: { type: 'clear' },
-  F9: { type: 'toggleSign' },
 }
 
 /**
  * Keyboard map from the design spec: digits, "." and ",", + - * / (and x), Enter or =,
- * Backspace, Escape or Delete (AC), F9 (plus or minus).
+ * Backspace, Escape or Delete (AC). The spec's F9 (plus or minus) is gone with the ± key.
  * Chords with Ctrl, Meta or Alt are left to the browser (copy, zoom, tab switching).
  * Enter on a focused button is left to the button, so the focused key activates itself.
  */
