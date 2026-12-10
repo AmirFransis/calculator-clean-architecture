@@ -1,6 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { calculate, type CalculationOutcome } from '../api'
 import { Keypad } from './Keypad'
 
@@ -413,5 +413,80 @@ describe('Keypad: long results', () => {
     expect(mainLine()).not.toHaveAttribute('tabindex')
     expect(mainLine()).not.toHaveAttribute('aria-label')
     expect(mainLine()).not.toHaveAttribute('data-overflow')
+  })
+})
+
+describe('Keypad: copy button', () => {
+  const copyButton = () => screen.queryByRole('button', { name: 'Copy result' })
+
+  beforeEach(() => {
+    calculateMock.mockReset()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('is hidden until a result is shown, and hidden again on the next key', async () => {
+    calculateMock.mockResolvedValue({ ok: true, result: '3' })
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    expect(copyButton()).not.toBeInTheDocument()
+    await press(user, '1', '2', 'Divide', '4')
+    expect(copyButton()).not.toBeInTheDocument()
+
+    await press(user, 'Equals')
+    expect(await screen.findByRole('button', { name: 'Copy result' })).toBeInTheDocument()
+
+    await press(user, '7')
+    expect(copyButton()).not.toBeInTheDocument()
+  })
+
+  it('copies the full raw value and confirms with "Copied" for 1.5 seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    calculateMock.mockResolvedValue({ ok: true, result: '0.3333333333333333333333333333' })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(<Keypad />)
+
+    await press(user, '1', 'Divide', '3', 'Equals')
+    await user.click(await screen.findByRole('button', { name: 'Copy result' }))
+
+    expect(await navigator.clipboard.readText()).toBe('0.3333333333333333333333333333')
+    const status = screen.getByText('Copied')
+    expect(status).toHaveAttribute('aria-live', 'polite')
+
+    await act(async () => {
+      vi.advanceTimersByTime(1500)
+    })
+    expect(screen.queryByText('Copied')).not.toBeInTheDocument()
+  })
+
+  it('copies a negative result with the ASCII hyphen while displaying U+2212', async () => {
+    calculateMock.mockResolvedValue({ ok: true, result: '-5' })
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '2', 'Minus', '7', 'Equals')
+    expect(await within(mainLine()).findByText('−5')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Copy result' }))
+
+    expect(await navigator.clipboard.readText()).toBe('-5')
+  })
+
+  it('falls back to execCommand("copy") when the Clipboard API is unavailable', async () => {
+    calculateMock.mockResolvedValue({ ok: true, result: '3' })
+    const user = userEvent.setup()
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+    const execCommand = vi.fn(() => true)
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true })
+    render(<Keypad />)
+
+    await press(user, '1', '2', 'Divide', '4', 'Equals')
+    await user.click(await screen.findByRole('button', { name: 'Copy result' }))
+
+    expect(execCommand).toHaveBeenCalledWith('copy')
+    expect(await screen.findByText('Copied')).toBeInTheDocument()
   })
 })
