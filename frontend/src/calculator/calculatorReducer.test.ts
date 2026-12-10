@@ -247,3 +247,38 @@ describe('calculatorReducer: chaining', () => {
     expect(displayValue(apply(resolve(run('1', '−', '4', '='), '-3'), '±'))).toBe('3')
   })
 })
+
+const fail = (state: State, message: string) => apply(state, { type: 'failed', requestId: state.requestId, message })
+
+describe('calculatorReducer: errors', () => {
+  const divisionByZero = () => fail(run('8', '÷', '0', '='), 'Division by zero')
+
+  it.each([
+    ['5', '5'],
+    ['.', '0.'],
+  ] as const)('clears the error and starts a new entry on "%s"', (key, expected) => {
+    const state = apply(divisionByZero(), key)
+    expect(state.phase).toBe('entering')
+    expect(displayValue(state)).toBe(expected)
+    expect(expressionText(state)).toBe('')
+    expect(errorMessage(state)).toBeNull()
+  })
+
+  it.each(['+', '=', '±', '⌫', 'AC'] as const)('only clears the error on "%s"', (key) => {
+    const state = apply(divisionByZero(), key)
+    expect(state).toEqual({ ...initialState, requestId: state.requestId })
+  })
+
+  it('ignores late responses while showing an error', () => {
+    const state = divisionByZero()
+    expect(apply(state, { type: 'resolved', requestId: state.requestId, result: '1' })).toBe(state)
+  })
+
+  it('drops the queued operator when a chained request fails (12 ÷ 0 ×)', () => {
+    const state = fail(run('1', '2', '÷', '0', '×'), 'Division by zero')
+    expect(state.phase).toBe('error')
+    expect(expressionText(state)).toBe('12 ÷ 0 =')
+    expect(apply(state, '3').phase).toBe('entering')
+    expect(selectedOperator(apply(state, '3'))).toBeNull()
+  })
+})
