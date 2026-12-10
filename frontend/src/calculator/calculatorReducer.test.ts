@@ -7,6 +7,7 @@ import {
   initialState,
   pendingRequest,
   selectedOperator,
+  type State,
 } from './calculatorReducer'
 import { apply, digits, run, toAction } from './testKeys'
 
@@ -190,5 +191,59 @@ describe('calculatorReducer: equals, pending and responses', () => {
     expect(state.phase).toBe('error')
     expect(errorMessage(state)).toBe('Division by zero')
     expect(expressionText(state)).toBe('8 ÷ 0 =')
+  })
+})
+
+const resolve = (state: State, result: string) => apply(state, { type: 'resolved', requestId: state.requestId, result })
+
+describe('calculatorReducer: chaining', () => {
+  const result3 = () => resolve(run('1', '2', '÷', '4', '='), '3')
+
+  it('uses the result as the new left operand when an operator follows "="', () => {
+    const state = apply(result3(), '×')
+    expect(state.phase).toBe('operator')
+    expect(expressionText(state)).toBe('3 ×')
+    expect(selectedOperator(state)).toBe('multiply')
+  })
+
+  it('evaluates first when an operator follows a complete expression (12 ÷ 4 ×)', () => {
+    const state = run('1', '2', '÷', '4', '×')
+    expect(state.phase).toBe('pending')
+    expect(pendingRequest(state)).toEqual({ left: '12', operation: 'divide', right: '4' })
+  })
+
+  it('continues with the queued operator once the chained request resolves', () => {
+    const state = resolve(run('1', '2', '÷', '4', '×'), '3')
+    expect(state.phase).toBe('operator')
+    expect(displayValue(state)).toBe('3')
+    expect(expressionText(state)).toBe('3 ×')
+    expect(selectedOperator(state)).toBe('multiply')
+  })
+
+  it('makes the next chained request with the previous result as left operand', () => {
+    const state = apply(resolve(run('1', '2', '÷', '4', '×'), '3'), '2', '=')
+    expect(pendingRequest(state)).toEqual({ left: '3', operation: 'multiply', right: '2' })
+  })
+
+  it('starts a new calculation when a digit or "." follows a result', () => {
+    const digit = apply(result3(), '7')
+    expect(digit.phase).toBe('entering')
+    expect(displayValue(digit)).toBe('7')
+    expect(expressionText(digit)).toBe('')
+    expect(displayValue(apply(result3(), '.'))).toBe('0.')
+  })
+
+  it('ignores "=" and backspace on a result', () => {
+    const state = result3()
+    expect(calculatorReducer(state, { type: 'equals' })).toBe(state)
+    expect(calculatorReducer(state, { type: 'backspace' })).toBe(state)
+  })
+
+  it('negates a result into a new entry and clears the expression', () => {
+    const state = apply(result3(), '±')
+    expect(state.phase).toBe('entering')
+    expect(displayValue(state)).toBe('-3')
+    expect(expressionText(state)).toBe('')
+    expect(displayValue(apply(resolve(run('1', '−', '4', '='), '-3'), '±'))).toBe('3')
   })
 })
