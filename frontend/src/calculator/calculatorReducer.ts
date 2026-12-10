@@ -57,6 +57,14 @@ function toggleSign(entry: string): string {
   return entry.startsWith('-') ? entry.slice(1) : `-${entry}`
 }
 
+/** Prepares a typed entry for use as an operand: drops a trailing "." and the sign of zero. */
+function normalize(entry: string): string {
+  const trimmed = entry.endsWith('.') ? entry.slice(0, -1) : entry
+  return /^-0*\.?0*$/.test(trimmed) ? trimmed.slice(1) : trimmed
+}
+
+const SYMBOLS: Record<Operator, string> = { add: '+', subtract: '−', multiply: '×', divide: '÷' }
+
 /** Applies an editing action to an entry; returns null when the action is not an edit. */
 function edit(entry: string, action: Action): string | null {
   switch (action.type) {
@@ -77,9 +85,32 @@ export function calculatorReducer(state: State, action: Action): State {
 
   switch (state.phase) {
     case 'entering': {
+      if (action.type === 'operator') {
+        return { phase: 'operator', left: normalize(state.entry), operator: action.operator, requestId: state.requestId }
+      }
       const entry = edit(state.entry, action)
       return entry === null ? state : { ...state, entry }
     }
+
+    case 'operator': {
+      if (action.type === 'operator') return { ...state, operator: action.operator }
+      if (action.type === 'digit' || action.type === 'decimal') {
+        return {
+          phase: 'enteringRight',
+          left: state.left,
+          operator: state.operator,
+          entry: edit('0', action)!,
+          requestId: state.requestId,
+        }
+      }
+      return state
+    }
+
+    case 'enteringRight': {
+      const entry = edit(state.entry, action)
+      return entry === null ? state : { ...state, entry }
+    }
+
     default:
       return state
   }
@@ -91,18 +122,23 @@ export function calculatorReducer(state: State, action: Action): State {
 export function displayValue(state: State): string {
   switch (state.phase) {
     case 'entering': return state.entry
+    case 'operator': return state.left
+    case 'enteringRight': return state.entry
     default: return ''
   }
 }
 
 export function expressionText(state: State): string {
   switch (state.phase) {
-    default: return ''
+    case 'operator':
+    case 'enteringRight':
+      return `${state.left} ${SYMBOLS[state.operator]}`
+    default:
+      return ''
   }
 }
 
+/** The operator whose key shows as pressed: only until the next number is typed. */
 export function selectedOperator(state: State): Operator | null {
-  switch (state.phase) {
-    default: return null
-  }
+  return state.phase === 'operator' ? state.operator : null
 }
