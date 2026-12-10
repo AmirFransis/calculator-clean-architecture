@@ -78,6 +78,7 @@ describe('Calculator', () => {
   it('shows the ProblemDetails title and detail from a 422 in an alert', async () => {
     calculateMock.mockResolvedValue({
       ok: false,
+      status: 422,
       title: 'Division by zero',
       detail: 'Cannot divide by zero.',
       fieldErrors: {},
@@ -95,6 +96,7 @@ describe('Calculator', () => {
   it('shows server-side field errors next to the field', async () => {
     calculateMock.mockResolvedValue({
       ok: false,
+      status: 400,
       title: 'One or more validation errors occurred.',
       detail: undefined,
       fieldErrors: { left: ["'left' must be between -79228162514264337593543950335 and 79228162514264337593543950335."] },
@@ -125,7 +127,7 @@ describe('Calculator', () => {
 
   it('clears a previous error after a successful calculation', async () => {
     calculateMock
-      .mockResolvedValueOnce({ ok: false, title: 'Division by zero', detail: undefined, fieldErrors: {} })
+      .mockResolvedValueOnce({ ok: false, status: 422, title: 'Division by zero', detail: undefined, fieldErrors: {} })
       .mockResolvedValueOnce({ ok: true, result: '5' })
     render(<Calculator />)
 
