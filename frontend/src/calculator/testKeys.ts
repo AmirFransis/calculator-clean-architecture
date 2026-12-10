@@ -3,12 +3,11 @@ import { calculatorReducer, initialState, type Action, type State } from './calc
 /** Key tokens as they appear on the keypad, for readable reducer tests. */
 export type KeyToken =
   | '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9'
-  | '.' | '±' | '⌫' | 'AC' | '+' | '−' | '×' | '÷' | '='
+  | '.' | '⌫' | 'AC' | '+' | '−' | '×' | '÷' | '='
 
 export function toAction(token: KeyToken): Action {
   switch (token) {
     case '.': return { type: 'decimal' }
-    case '±': return { type: 'toggleSign' }
     case '⌫': return { type: 'backspace' }
     case 'AC': return { type: 'clear' }
     case '+': return { type: 'operator', operator: 'add' }

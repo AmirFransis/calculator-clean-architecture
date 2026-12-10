@@ -8,7 +8,7 @@ vi.mock('../api', () => ({ calculate: vi.fn() }))
 const calculateMock = vi.mocked(calculate)
 
 const KEY_NAMES = [
-  'All clear', 'Backspace', 'Plus or minus', 'Divide',
+  'All clear', 'Backspace', 'Divide',
   '7', '8', '9', 'Multiply',
   '4', '5', '6', 'Minus',
   '1', '2', '3', 'Plus',
@@ -30,12 +30,20 @@ describe('Keypad: rendering', () => {
     calculateMock.mockReset()
   })
 
-  it('renders the 19 keys in spec order with their spoken labels, inside a "Keypad" group', () => {
+  it('renders the 18 keys in order with their spoken labels, inside a "Keypad" group', () => {
     render(<Keypad />)
 
     const keypad = screen.getByRole('group', { name: 'Keypad' })
     const names = within(keypad).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)
     expect(names).toEqual(KEY_NAMES)
+  })
+
+  it('has no plus-or-minus key; AC spans two columns to fill the top row', () => {
+    render(<Keypad />)
+
+    expect(screen.queryByRole('button', { name: 'Plus or minus' })).not.toBeInTheDocument()
+    expect(screen.queryByText('±')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'All clear' })).toHaveClass('pc-key--wide')
   })
 
   it('starts with "0" on the main line, a polite atomic status region, and an empty expression', () => {
@@ -75,7 +83,21 @@ describe('Keypad: rendering', () => {
     await press(user, '1', 'Divide', '4')
 
     expect(screen.getByRole('button', { name: 'Divide' })).toHaveAttribute('aria-pressed', 'false')
-    expect(mainLine()).toHaveTextContent('4')
+    expect(expressionLine()).toHaveTextContent('1 ÷ 4')
+  })
+
+  it('keeps the first number on the main line until "=" shows the result (9 × 7)', async () => {
+    calculateMock.mockResolvedValue({ ok: true, result: '63' })
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '9', 'Multiply', '7')
+    expect(expressionLine()).toHaveTextContent('9 × 7')
+    expect(within(mainLine()).getByText('9')).toBeInTheDocument()
+
+    await press(user, 'Equals')
+    expect(await within(mainLine()).findByText('63')).toBeInTheDocument()
+    expect(expressionLine()).toHaveTextContent('9 × 7 =')
   })
 
   it('shows the second number on the expression line as it is typed (9 × 9)', async () => {
@@ -185,7 +207,7 @@ describe('Keypad: pending and AC cancel', () => {
     expect(equals).toHaveAttribute('aria-busy', 'true')
     expect(equals).toHaveAttribute('aria-disabled', 'true')
     expect(container.querySelector('.pc-calc')).toHaveAttribute('aria-busy', 'true')
-    expect(mainLine()).toHaveTextContent('4') // the main line keeps the previous value
+    expect(mainLine()).toHaveTextContent('12') // the first number stays until the result arrives
 
     await act(async () => request.resolve({ ok: true, result: '3' }))
 
@@ -216,10 +238,10 @@ describe('Keypad: pending and AC cancel', () => {
     render(<Keypad />)
 
     await press(user, '1', '2', 'Divide', '4', 'Equals')
-    await press(user, 'Equals, calculating', '5', 'Plus', 'Backspace', 'Plus or minus', 'Decimal point')
+    await press(user, 'Equals, calculating', '5', 'Plus', 'Backspace', 'Decimal point')
 
     expect(calculateMock).toHaveBeenCalledTimes(1)
-    expect(mainLine()).toHaveTextContent('4')
+    expect(mainLine()).toHaveTextContent('12')
     expect(expressionLine()).toHaveTextContent('12 ÷ 4 =')
   })
 
@@ -329,24 +351,29 @@ describe('Keypad: minus sign', () => {
     calculateMock.mockReset()
   })
 
-  it('displays a negative entry with U+2212', async () => {
+  // Without a ± key, negative numbers come from results: 2 − 7 = −5.
+
+  it('displays a negative result with U+2212', async () => {
+    calculateMock.mockResolvedValue({ ok: true, result: '-5' })
     const user = userEvent.setup()
     render(<Keypad />)
 
-    await press(user, '5', 'Plus or minus')
+    await press(user, '2', 'Minus', '7', 'Equals')
 
-    expect(mainLine()).toHaveTextContent('−5')
+    expect(await within(mainLine()).findByText('−5')).toBeInTheDocument()
     expect(mainLine()).not.toHaveTextContent('-5')
   })
 
-  it('sends the ASCII hyphen to the API', async () => {
-    calculateMock.mockResolvedValue({ ok: true, result: '-4' })
+  it('sends the ASCII hyphen to the API when chaining from a negative result', async () => {
+    calculateMock.mockResolvedValueOnce({ ok: true, result: '-5' }).mockResolvedValueOnce({ ok: true, result: '-4' })
     const user = userEvent.setup()
     render(<Keypad />)
 
-    await press(user, '5', 'Plus or minus', 'Plus', '1', 'Equals')
+    await press(user, '2', 'Minus', '7', 'Equals')
+    await within(mainLine()).findByText('−5')
+    await press(user, 'Plus', '1', 'Equals')
 
-    expect(calculateMock.mock.calls[0][0]).toEqual({ left: '-5', operation: 'add', right: '1' })
+    expect(calculateMock.mock.calls[1][0]).toEqual({ left: '-5', operation: 'add', right: '1' })
     expect(await within(mainLine()).findByText('−4')).toBeInTheDocument()
     expect(expressionLine()).toHaveTextContent('−5 + 1 =')
   })
@@ -598,13 +625,14 @@ describe('Keypad: keyboard', () => {
     expect(calculateMock.mock.calls[0][0]).toEqual({ left: '3', operation: 'multiply', right: '2.5' })
   })
 
-  it('toggles the sign with F9 and edits with Backspace', async () => {
+  it('edits with Backspace and ignores F9 (no plus-or-minus key)', async () => {
     const user = userEvent.setup()
     render(<Keypad />)
 
     await user.keyboard('56{Backspace}{F9}')
 
-    expect(mainLine()).toHaveTextContent('−5')
+    expect(within(mainLine()).getByText('5')).toBeInTheDocument()
+    expect(fireEvent.keyDown(document.body, { key: 'F9' })).toBe(true) // default not prevented
   })
 
   it.each(['{Escape}', '{Delete}'])('clears with %s', async (clearKey) => {
@@ -635,7 +663,7 @@ describe('Keypad: keyboard', () => {
     screen.getByRole('button', { name: '7' }).focus()
     await user.keyboard('{Enter}')
 
-    expect(mainLine()).toHaveTextContent('7')
+    expect(expressionLine()).toHaveTextContent('1 + 7')
     expect(calculateMock).not.toHaveBeenCalled()
   })
 
@@ -655,7 +683,6 @@ describe('Keypad: keyboard', () => {
       ['5', '5'],
       ['/', 'Divide'],
       ['{Escape}', 'All clear'],
-      ['{F9}', 'Plus or minus'],
       [',', 'Decimal point'],
     ])('flashes the on-screen pill for "%s" for 120ms', async (keys, name) => {
       vi.useFakeTimers({ shouldAdvanceTime: true })

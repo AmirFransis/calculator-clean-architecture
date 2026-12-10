@@ -34,11 +34,14 @@ describe('actionForKey', () => {
     expect(actionForKey(key(value))).toEqual({ type: 'equals' })
   })
 
-  it('maps Backspace, Escape, Delete and F9', () => {
+  it('maps Backspace, Escape and Delete', () => {
     expect(actionForKey(key('Backspace'))).toEqual({ type: 'backspace' })
     expect(actionForKey(key('Escape'))).toEqual({ type: 'clear' })
     expect(actionForKey(key('Delete'))).toEqual({ type: 'clear' })
-    expect(actionForKey(key('F9'))).toEqual({ type: 'toggleSign' })
+  })
+
+  it('leaves F9 to the browser: there is no plus-or-minus key', () => {
+    expect(actionForKey(key('F9'))).toBeNull()
   })
 
   it.each(['ctrlKey', 'metaKey', 'altKey'] as const)('ignores chords with %s (e.g. Ctrl+C, Ctrl+-)', (modifier) => {

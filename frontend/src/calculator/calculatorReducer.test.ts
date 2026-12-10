@@ -31,14 +31,9 @@ describe('calculatorReducer: entry', () => {
     expect(displayValue(run('0', '0'))).toBe('0')
   })
 
-  it('turns "-0" followed by a digit into a negative number', () => {
-    expect(displayValue(run('±', '5'))).toBe('-5')
-  })
-
   it('adds the decimal point once, and "0." when the entry is fresh', () => {
     expect(displayValue(run('.'))).toBe('0.')
     expect(displayValue(run('1', '.', '5', '.', '2'))).toBe('1.52')
-    expect(displayValue(run('±', '.'))).toBe('-0.')
   })
 
   it('accepts 28 digits and ignores the 29th', () => {
@@ -53,18 +48,11 @@ describe('calculatorReducer: entry', () => {
     expect(displayValue(run('.', ...digits(fraction), '2'))).toBe(`0.${fraction}`)
   })
 
-  it('removes the last character with backspace, never leaving "" or "-"', () => {
+  it('removes the last character with backspace, never leaving ""', () => {
     expect(displayValue(run('1', '2', '⌫'))).toBe('1')
     expect(displayValue(run('5', '⌫'))).toBe('0')
-    expect(displayValue(run('5', '±', '⌫'))).toBe('0')
     expect(displayValue(run('⌫'))).toBe('0')
     expect(displayValue(run('1', '.', '⌫'))).toBe('1')
-  })
-
-  it('toggles the sign, including on zero', () => {
-    expect(displayValue(run('5', '±'))).toBe('-5')
-    expect(displayValue(run('5', '±', '±'))).toBe('5')
-    expect(displayValue(run('±'))).toBe('-0')
   })
 
   it('resets with AC', () => {
@@ -81,10 +69,9 @@ describe('calculatorReducer: operators', () => {
     expect(selectedOperator(state)).toBe('divide')
   })
 
-  it('normalises the committed operand: trailing "." and negative zero', () => {
+  it('drops a trailing "." from the committed operand', () => {
     expect(expressionText(run('5', '.', '+'))).toBe('5 +')
-    expect(expressionText(run('±', '×'))).toBe('0 ×')
-    expect(expressionText(run('±', '.', '×'))).toBe('0 ×')
+    expect(expressionText(run('.', '×'))).toBe('0 ×')
   })
 
   it('replaces the operator when another one is pressed straight away', () => {
@@ -97,8 +84,12 @@ describe('calculatorReducer: operators', () => {
   it('starts the right operand on the next digit and deselects the operator', () => {
     const state = run('1', '2', '÷', '4')
     expect(state.phase).toBe('enteringRight')
-    expect(displayValue(state)).toBe('4')
     expect(selectedOperator(state)).toBeNull()
+  })
+
+  it('keeps the first number on the main line while the second is typed (it changes on "=")', () => {
+    expect(displayValue(run('9', '×', '7'))).toBe('9')
+    expect(displayValue(run('1', '2', '÷', '3', '4'))).toBe('12')
   })
 
   it('shows the right operand on the expression line as it is typed', () => {
@@ -108,21 +99,19 @@ describe('calculatorReducer: operators', () => {
   })
 
   it('starts the right operand as "0." on the decimal point', () => {
-    expect(displayValue(run('1', '÷', '.'))).toBe('0.')
+    expect(pendingRequest(run('1', '÷', '.', '5', '='))?.right).toBe('0.5')
   })
 
-  it('ignores backspace, plus/minus and equals while an operator is selected', () => {
+  it('ignores backspace and equals while an operator is selected', () => {
     const state = run('1', '2', '÷')
     expect(run('1', '2', '÷', '⌫')).toEqual(state)
-    expect(run('1', '2', '÷', '±')).toEqual(state)
     expect(run('1', '2', '÷', '=')).toEqual(state)
   })
 
   it('edits the right operand like the left one, with the same 28-digit cap', () => {
     const max = '9'.repeat(28)
-    expect(displayValue(run('1', '+', ...digits(max), '9'))).toBe(max)
-    expect(displayValue(run('1', '+', '5', '±'))).toBe('-5')
-    expect(displayValue(run('1', '+', '5', '⌫'))).toBe('0')
+    expect(expressionText(run('1', '+', ...digits(max), '9'))).toBe(`1 + ${max}`)
+    expect(expressionText(run('1', '+', '5', '⌫'))).toBe('1 + 0')
   })
 
   it('ignores equals when only a number has been typed', () => {
@@ -146,8 +135,8 @@ describe('calculatorReducer: equals, pending and responses', () => {
     expect(expressionText(state)).toBe('12 ÷ 4 =')
   })
 
-  it('keeps the previous value on the main line while pending', () => {
-    expect(displayValue(pending())).toBe('4')
+  it('keeps the first number on the main line while pending, until the result arrives', () => {
+    expect(displayValue(pending())).toBe('12')
   })
 
   it('normalises the right operand in the request', () => {
@@ -160,7 +149,7 @@ describe('calculatorReducer: equals, pending and responses', () => {
     expect(second.requestId).toBeGreaterThan(first.requestId)
   })
 
-  it.each(['1', '.', '⌫', '±', '+', '='] as const)('ignores "%s" while pending', (key) => {
+  it.each(['1', '.', '⌫', '+', '='] as const)('ignores "%s" while pending', (key) => {
     const state = pending()
     expect(calculatorReducer(state, toAction(key))).toBe(state)
   })
@@ -248,12 +237,9 @@ describe('calculatorReducer: chaining', () => {
     expect(calculatorReducer(state, { type: 'backspace' })).toBe(state)
   })
 
-  it('negates a result into a new entry and clears the expression', () => {
-    const state = apply(result3(), '±')
-    expect(state.phase).toBe('entering')
-    expect(displayValue(state)).toBe('-3')
-    expect(expressionText(state)).toBe('')
-    expect(displayValue(apply(resolve(run('1', '−', '4', '='), '-3'), '±'))).toBe('3')
+  it('continues from a negative result: 1 − 4 = then + 1 sends "-3"', () => {
+    const negative = resolve(run('1', '−', '4', '='), '-3')
+    expect(pendingRequest(apply(negative, '+', '1', '='))).toEqual({ left: '-3', operation: 'add', right: '1' })
   })
 })
 
@@ -273,7 +259,7 @@ describe('calculatorReducer: errors', () => {
     expect(errorMessage(state)).toBeNull()
   })
 
-  it.each(['+', '=', '±', '⌫', 'AC'] as const)('only clears the error on "%s"', (key) => {
+  it.each(['+', '=', '⌫', 'AC'] as const)('only clears the error on "%s"', (key) => {
     const state = apply(divisionByZero(), key)
     expect(state).toEqual({ ...initialState, requestId: state.requestId })
   })
@@ -295,22 +281,23 @@ describe('calculatorReducer: errors', () => {
 describe('calculatorReducer: selectors', () => {
   const MINUS = '−'
 
+  // Without a ± key, negative numbers only come from results, e.g. 2 − 7 = −5.
+  const minusFive = () => resolve(run('2', '−', '7', '='), '-5')
+
   it('displays negative numbers with the real minus sign (U+2212)', () => {
-    expect(displayText(run('5', '±'))).toBe(`${MINUS}5`)
-    expect(displayText(run('±'))).toBe(`${MINUS}0`)
+    expect(displayText(minusFive())).toBe(`${MINUS}5`)
     expect(displayText(run('1', '2'))).toBe('12')
   })
 
   it('keeps the ASCII hyphen in the raw value sent to the API', () => {
-    expect(displayValue(run('5', '±'))).toBe('-5')
-    expect(pendingRequest(run('5', '±', '+', '1', '='))).toEqual({ left: '-5', operation: 'add', right: '1' })
+    expect(displayValue(minusFive())).toBe('-5')
+    expect(pendingRequest(apply(minusFive(), '+', '1', '='))).toEqual({ left: '-5', operation: 'add', right: '1' })
   })
 
   it('uses real signs for negative operands in the expression line', () => {
-    expect(expressionText(run('5', '±', '+'))).toBe(`${MINUS}5 +`)
-    expect(expressionText(run('3', '×', '2', '±', '='))).toBe(`3 × ${MINUS}2 =`)
+    expect(expressionText(apply(minusFive(), '+'))).toBe(`${MINUS}5 +`)
+    expect(expressionText(apply(minusFive(), '+', '1', '='))).toBe(`${MINUS}5 + 1 =`)
     expect(expressionText(run('2', '−', '7'))).toBe(`2 ${MINUS} 7`)
-    expect(expressionText(run('3', '×', '2', '±'))).toBe(`3 × ${MINUS}2`)
   })
 
   it('displays a negative result with U+2212 and copies it with the ASCII hyphen', () => {
