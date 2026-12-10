@@ -107,11 +107,12 @@ export function calculatorReducer(state: State, action: Action): State {
     }
 
     case 'enteringRight': {
-      if (action.type === 'equals') {
+      // "=" shows the result; an operator evaluates first, then continues with that operator.
+      if (action.type === 'equals' || action.type === 'operator') {
         return {
           phase: 'pending',
           request: { left: state.left, operation: state.operator, right: normalize(state.entry) },
-          then: 'show',
+          then: action.type === 'operator' ? action.operator : 'show',
           requestId: state.requestId + 1,
         }
       }
@@ -122,12 +123,28 @@ export function calculatorReducer(state: State, action: Action): State {
     case 'pending': {
       // Only AC (handled above) works while a request is in flight; responses must match its id.
       if (action.type === 'resolved' && action.requestId === state.requestId) {
+        if (state.then !== 'show') {
+          return { phase: 'operator', left: action.result, operator: state.then, requestId: state.requestId }
+        }
         return { phase: 'result', request: state.request, result: action.result, requestId: state.requestId }
       }
       if (action.type === 'failed' && action.requestId === state.requestId) {
         return { phase: 'error', request: state.request, message: action.message, requestId: state.requestId }
       }
       return state
+    }
+
+    case 'result': {
+      if (action.type === 'operator') {
+        return { phase: 'operator', left: state.result, operator: action.operator, requestId: state.requestId }
+      }
+      if (action.type === 'digit' || action.type === 'decimal') {
+        return { phase: 'entering', entry: edit('0', action)!, requestId: state.requestId }
+      }
+      if (action.type === 'toggleSign') {
+        return { phase: 'entering', entry: toggleSign(state.result), requestId: state.requestId }
+      }
+      return state // "=" and backspace do nothing on a result
     }
 
     default:
