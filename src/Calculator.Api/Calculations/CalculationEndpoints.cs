@@ -1,6 +1,6 @@
 using System.Globalization;
 using Calculator.Application;
-using Calculator.Domain;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Calculator.Api.Calculations;
 
@@ -12,15 +12,17 @@ public static class CalculationEndpoints
         return endpoints;
     }
 
-    private static CalculationResponse Calculate(CalculationRequest request, CalculatorService calculator)
+    private static Results<Ok<CalculationResponse>, ValidationProblem> Calculate(
+        CalculationRequest request, CalculatorService calculator)
     {
-        var left = decimal.Parse(request.Left!, CultureInfo.InvariantCulture);
-        var right = decimal.Parse(request.Right!, CultureInfo.InvariantCulture);
-        var operation = Enum.Parse<OperationType>(request.Operation!, ignoreCase: true);
+        if (!CalculationRequestParser.TryParse(request, out var input, out var errors))
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
 
-        var result = calculator.Calculate(left, operation, right);
+        var result = calculator.Calculate(input.Left, input.Operation, input.Right);
 
-        return new CalculationResponse(Format(result));
+        return TypedResults.Ok(new CalculationResponse(Format(result)));
     }
 
     private static string Format(decimal value)
