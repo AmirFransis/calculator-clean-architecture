@@ -47,6 +47,7 @@ describe('calculate', () => {
 
     expect(outcome).toEqual({
       ok: false,
+      status: 422,
       title: 'Division by zero',
       detail: 'Cannot divide by zero.',
       fieldErrors: {},
@@ -70,6 +71,7 @@ describe('calculate', () => {
 
     expect(outcome).toEqual({
       ok: false,
+      status: 400,
       title: 'One or more validation errors occurred.',
       detail: undefined,
       fieldErrors: { left: ["'left' must be a plain decimal number"] },
@@ -81,19 +83,35 @@ describe('calculate', () => {
 
     const outcome = await calculate({ left: '1', operation: 'add', right: '1' })
 
-    expect(outcome).toEqual({ ok: false, title: 'Request failed (HTTP 502).', detail: undefined, fieldErrors: {} })
+    expect(outcome).toEqual({
+      ok: false,
+      status: 502,
+      title: 'Request failed (HTTP 502).',
+      detail: undefined,
+      fieldErrors: {},
+    })
   })
 
-  it('returns a network error when fetch rejects', async () => {
+  it('returns a network error without a status when fetch rejects', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
 
     const outcome = await calculate({ left: '1', operation: 'add', right: '1' })
 
     expect(outcome).toEqual({
       ok: false,
+      status: undefined,
       title: 'Could not reach the calculator service.',
       detail: undefined,
       fieldErrors: {},
     })
+  })
+
+  it('passes an AbortSignal through to fetch', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { result: '2' }))
+    const controller = new AbortController()
+
+    await calculate({ left: '1', operation: 'add', right: '1' }, controller.signal)
+
+    expect(fetchMock.mock.calls[0][1]?.signal).toBe(controller.signal)
   })
 })
