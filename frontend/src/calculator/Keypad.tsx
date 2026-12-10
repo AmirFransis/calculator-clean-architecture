@@ -5,6 +5,7 @@ import {
   displayText,
   expressionText,
   initialState,
+  isPending,
   pendingRequest,
   selectedOperator,
   type Action,
@@ -92,11 +93,12 @@ function useCalculationRequest(request: CalculationRequest | null, requestId: nu
 export function Keypad() {
   const [state, dispatch] = useReducer(calculatorReducer, initialState)
   const selected = selectedOperator(state)
+  const pending = isPending(state)
 
   useCalculationRequest(pendingRequest(state), state.requestId, dispatch)
 
   return (
-    <div className="pc-calc">
+    <div className="pc-calc" aria-busy={pending || undefined}>
       <div className="pc-display">
         <div className="pc-top">
           <div className="pc-expr" data-testid="expression">
@@ -111,18 +113,30 @@ export function Keypad() {
       </div>
 
       <div className="pc-keys" role="group" aria-label="Keypad">
-        {KEYS.map((key) => (
-          <button
-            key={key.id}
-            type="button"
-            className={`pc-key pc-key--${key.role}${key.wide ? ' pc-key--wide' : ''}`}
-            aria-label={key.ariaLabel}
-            aria-pressed={key.operator ? selected === key.operator : undefined}
-            onClick={() => dispatch(key.action)}
-          >
-            {key.role === 'eq' ? <span className="pc-label">{key.label}</span> : key.label}
-          </button>
-        ))}
+        {KEYS.map((key) => {
+          const busy = key.role === 'eq' && pending
+          return (
+            <button
+              key={key.id}
+              type="button"
+              className={`pc-key pc-key--${key.role}${key.wide ? ' pc-key--wide' : ''}`}
+              aria-label={busy ? 'Equals, calculating' : key.ariaLabel}
+              aria-pressed={key.operator ? selected === key.operator : undefined}
+              aria-busy={busy || undefined}
+              aria-disabled={busy || undefined}
+              onClick={() => dispatch(key.action)}
+            >
+              {key.role === 'eq' ? (
+                <>
+                  <span className="pc-label">{key.label}</span>
+                  <span className="pc-spinner" aria-hidden="true" />
+                </>
+              ) : (
+                key.label
+              )}
+            </button>
+          )
+        })}
       </div>
     </div>
   )

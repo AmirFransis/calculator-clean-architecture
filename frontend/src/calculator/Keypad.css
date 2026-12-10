@@ -148,6 +148,41 @@
   transform: scale(0.97);
 }
 
+/* Pending "=": the label is hidden and a spinner shows in on-accent. The fill stays accent so
+   the label contrast never drops, and presses are ignored. */
+.pc-key--eq {
+  position: relative;
+}
+.pc-spinner {
+  display: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+}
+.pc-key--eq[aria-busy='true'] {
+  cursor: progress;
+}
+.pc-key--eq[aria-busy='true'],
+.pc-key--eq[aria-busy='true']:hover,
+.pc-key--eq[aria-busy='true']:active {
+  background: var(--accent);
+  transform: none;
+}
+.pc-key--eq[aria-busy='true'] .pc-label {
+  display: none;
+}
+.pc-key--eq[aria-busy='true'] .pc-spinner {
+  display: block;
+  animation: pc-spin 0.8s linear infinite;
+}
+@keyframes pc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* Visible focus: keyboard only, 2px surface gap then a 2px focus ring. Never removed. */
 .pc-key:focus {
   outline: none;
