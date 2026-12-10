@@ -69,6 +69,42 @@
   text-overflow: ellipsis;
 }
 
+/* Copy button: top-left, 32px, ink-muted icon; only rendered while a result is shown. */
+.pc-copy {
+  flex: none;
+  width: var(--icon-button);
+  height: var(--icon-button);
+  margin: calc((var(--line-small) - var(--icon-button)) / 2) 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+.pc-copy:hover {
+  background: var(--key-digit);
+}
+.pc-copy:focus {
+  outline: none;
+}
+.pc-copy:focus-visible {
+  box-shadow: 0 0 0 2px var(--surface-display), 0 0 0 4px var(--focus);
+}
+
+.pc-copied {
+  color: var(--ink-muted);
+  font-size: var(--font-caption);
+  white-space: nowrap;
+}
+.pc-copied:empty {
+  display: none;
+}
+
 .pc-main {
   min-width: 0;
   display: flex;

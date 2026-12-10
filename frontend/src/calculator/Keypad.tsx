@@ -6,6 +6,7 @@ import {
   errorMessage,
   expressionText,
   canCopy,
+  copyValue,
   initialState,
   isPending,
   pendingRequest,
@@ -15,8 +16,9 @@ import {
   type Operator,
 } from './calculatorReducer'
 import { errorCopy } from './errorCopy'
+import { copyToClipboard } from './copyToClipboard'
 import { chooseFit, type Fit } from './fit'
-import { BackspaceIcon, WarningIcon } from './icons'
+import { BackspaceIcon, CheckIcon, CopyIcon, WarningIcon } from './icons'
 import './Keypad.css'
 
 type KeyRole = 'digit' | 'op' | 'eq'
@@ -126,6 +128,28 @@ function useMainLineFit(text: string, showStart: boolean) {
   return { ref, fit }
 }
 
+const COPIED_MS = 1500
+
+/**
+ * Copy state for the current result. "Copied" shows for 1.5s, and only while the value that was
+ * copied is still the one on screen, so a new result never inherits the confirmation.
+ */
+function useCopy(value: string | null) {
+  const [copiedValue, setCopiedValue] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (copiedValue === null) return undefined
+    const timer = setTimeout(() => setCopiedValue(null), COPIED_MS)
+    return () => clearTimeout(timer)
+  }, [copiedValue])
+
+  const copy = async () => {
+    if (value !== null && (await copyToClipboard(value))) setCopiedValue(value)
+  }
+
+  return { copy, copied: value !== null && copiedValue === value }
+}
+
 export function Keypad() {
   const [state, dispatch] = useReducer(calculatorReducer, initialState)
   const selected = selectedOperator(state)
@@ -133,6 +157,8 @@ export function Keypad() {
   const error = errorMessage(state)
   const text = displayText(state)
   const { ref: mainLineRef, fit } = useMainLineFit(text, canCopy(state))
+  const resultValue = copyValue(state)
+  const { copy, copied } = useCopy(resultValue)
 
   useCalculationRequest(pendingRequest(state), state.requestId, dispatch)
 
@@ -140,6 +166,19 @@ export function Keypad() {
     <div className="pc-calc" aria-busy={pending || undefined}>
       <div className={`pc-display${error ? ' is-error' : ''}`}>
         <div className="pc-top">
+          {resultValue !== null && (
+            <button
+              type="button"
+              className={`pc-copy${copied ? ' is-copied' : ''}`}
+              aria-label="Copy result"
+              onClick={() => void copy()}
+            >
+              {copied ? <CheckIcon /> : <CopyIcon />}
+            </button>
+          )}
+          <span className="pc-copied" aria-live="polite">
+            {copied ? 'Copied' : ''}
+          </span>
           <div className="pc-expr" data-testid="expression">
             {expressionText(state)}
           </div>
