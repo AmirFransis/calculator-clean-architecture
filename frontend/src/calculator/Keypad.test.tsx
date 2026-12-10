@@ -226,3 +226,102 @@ describe('Keypad: pending and AC cancel', () => {
     expect(expressionLine()).toHaveTextContent('')
   })
 })
+
+const failure = (status: number | undefined, title: string, fieldErrors: Record<string, string[]> = {}) =>
+  ({ ok: false, status, title, detail: undefined, fieldErrors }) as const
+
+describe('Keypad: errors', () => {
+  beforeEach(() => {
+    calculateMock.mockReset()
+  })
+
+  it('shows a 422 in the error panel with role=alert and keeps the failed expression', async () => {
+    calculateMock.mockResolvedValue(failure(422, 'Division by zero'))
+    const user = userEvent.setup()
+    const { container } = render(<Keypad />)
+
+    await press(user, '8', 'Divide', '0', 'Equals')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Division by zero')
+    expect(container.querySelector('.pc-display')).toHaveClass('is-error')
+    expect(expressionLine()).toHaveTextContent('8 ÷ 0 =')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('shows "Result out of range" for an overflow 422', async () => {
+    calculateMock.mockResolvedValue(failure(422, 'Result out of range'))
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '9', 'Multiply', '9', 'Equals')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Result out of range')
+  })
+
+  it('shows short copy for a 400, never the server message', async () => {
+    calculateMock.mockResolvedValue(
+      failure(400, 'One or more validation errors occurred.', { left: ["'left' must be a plain decimal number"] }),
+    )
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '1', 'Plus', '1', 'Equals')
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Number out of range')
+    expect(alert).not.toHaveTextContent(/validation|plain decimal/)
+  })
+
+  it('shows "Service unavailable" when the API cannot be reached', async () => {
+    calculateMock.mockResolvedValue(failure(undefined, 'Could not reach the calculator service.'))
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '1', 'Plus', '1', 'Equals')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Service unavailable')
+  })
+
+  it('clears the error on the next key press, and a digit starts a new number', async () => {
+    calculateMock.mockResolvedValue(failure(422, 'Division by zero'))
+    const user = userEvent.setup()
+    const { container } = render(<Keypad />)
+
+    await press(user, '8', 'Divide', '0', 'Equals')
+    await screen.findByRole('alert')
+    await press(user, '5')
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(container.querySelector('.pc-display')).not.toHaveClass('is-error')
+    expect(mainLine()).toHaveTextContent('5')
+    expect(expressionLine()).toHaveTextContent('')
+  })
+})
+
+describe('Keypad: minus sign', () => {
+  beforeEach(() => {
+    calculateMock.mockReset()
+  })
+
+  it('displays a negative entry with U+2212', async () => {
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '5', 'Plus or minus')
+
+    expect(mainLine()).toHaveTextContent('−5')
+    expect(mainLine()).not.toHaveTextContent('-5')
+  })
+
+  it('sends the ASCII hyphen to the API', async () => {
+    calculateMock.mockResolvedValue({ ok: true, result: '-4' })
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '5', 'Plus or minus', 'Plus', '1', 'Equals')
+
+    expect(calculateMock.mock.calls[0][0]).toEqual({ left: '-5', operation: 'add', right: '1' })
+    expect(await within(mainLine()).findByText('−4')).toBeInTheDocument()
+    expect(expressionLine()).toHaveTextContent('−5 + 1 =')
+  })
+})
