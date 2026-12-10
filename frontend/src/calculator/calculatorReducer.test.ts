@@ -98,8 +98,13 @@ describe('calculatorReducer: operators', () => {
     const state = run('1', '2', '÷', '4')
     expect(state.phase).toBe('enteringRight')
     expect(displayValue(state)).toBe('4')
-    expect(expressionText(state)).toBe('12 ÷')
     expect(selectedOperator(state)).toBeNull()
+  })
+
+  it('shows the right operand on the expression line as it is typed', () => {
+    expect(expressionText(run('9', '×', '9'))).toBe('9 × 9')
+    expect(expressionText(run('1', '2', '÷', '3', '4'))).toBe('12 ÷ 34')
+    expect(expressionText(run('1', '÷', '.'))).toBe('1 ÷ 0.')
   })
 
   it('starts the right operand as "0." on the decimal point', () => {
@@ -304,7 +309,8 @@ describe('calculatorReducer: selectors', () => {
   it('uses real signs for negative operands in the expression line', () => {
     expect(expressionText(run('5', '±', '+'))).toBe(`${MINUS}5 +`)
     expect(expressionText(run('3', '×', '2', '±', '='))).toBe(`3 × ${MINUS}2 =`)
-    expect(expressionText(run('2', '−', '7'))).toBe(`2 ${MINUS}`)
+    expect(expressionText(run('2', '−', '7'))).toBe(`2 ${MINUS} 7`)
+    expect(expressionText(run('3', '×', '2', '±'))).toBe(`3 × ${MINUS}2`)
   })
 
   it('displays a negative result with U+2212 and copies it with the ASCII hyphen', () => {

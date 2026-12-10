@@ -78,6 +78,18 @@ describe('Keypad: rendering', () => {
     expect(mainLine()).toHaveTextContent('4')
   })
 
+  it('shows the second number on the expression line as it is typed (9 × 9)', async () => {
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '9', 'Multiply')
+    expect(expressionLine()).toHaveTextContent('9 ×')
+
+    await press(user, '9')
+    expect(expressionLine()).toHaveTextContent('9 × 9')
+    expect(mainLine()).toHaveTextContent('9')
+  })
+
   it('uses the real sign glyphs as key labels', () => {
     render(<Keypad />)
 
