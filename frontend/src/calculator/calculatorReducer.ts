@@ -173,13 +173,14 @@ export function displayValue(state: State): string {
 }
 
 const fullExpression = (request: CalculationRequest) =>
-  `${request.left} ${SYMBOLS[request.operation]} ${request.right} =`
+  `${pretty(request.left)} ${SYMBOLS[request.operation]} ${pretty(request.right)} =`
 
+/** The secondary line: "12 ÷" while an operator is pending, "12 ÷ 4 =" after "=". */
 export function expressionText(state: State): string {
   switch (state.phase) {
     case 'operator':
     case 'enteringRight':
-      return `${state.left} ${SYMBOLS[state.operator]}`
+      return `${pretty(state.left)} ${SYMBOLS[state.operator]}`
     case 'pending':
     case 'result':
       return fullExpression(state.request)
@@ -190,20 +191,25 @@ export function expressionText(state: State): string {
   }
 }
 
-export function displayText(_state: State): string {
-  return ''
+/** Display form of a raw number: the real minus sign (U+2212) instead of the ASCII hyphen. */
+const pretty = (value: string) => value.replace(/^-/, '−')
+
+/** The main line as shown to the user. */
+export function displayText(state: State): string {
+  return pretty(displayValue(state))
 }
 
-export function copyValue(_state: State): string | null {
-  return null
+/** The raw result to copy (ASCII hyphen, full precision), or null when no result is shown. */
+export function copyValue(state: State): string | null {
+  return state.phase === 'result' ? state.result : null
 }
 
-export function canCopy(_state: State): boolean {
-  return false
+export function canCopy(state: State): boolean {
+  return copyValue(state) !== null
 }
 
-export function isPending(_state: State): boolean {
-  return false
+export function isPending(state: State): boolean {
+  return state.phase === 'pending'
 }
 
 /** The request the UI must send, or null when nothing is in flight. */
