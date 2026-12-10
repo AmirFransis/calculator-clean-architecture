@@ -620,6 +620,41 @@ describe('Keypad: keyboard', () => {
     expect(fireEvent.keyDown(document.body, { key: 'Tab' })).toBe(true) // not handled: default kept
   })
 
+  describe('key flash', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it.each([
+      ['5', '5'],
+      ['/', 'Divide'],
+      ['{Escape}', 'All clear'],
+      ['{F9}', 'Plus or minus'],
+      [',', 'Decimal point'],
+    ])('flashes the on-screen pill for "%s" for 120ms', async (keys, name) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      render(<Keypad />)
+
+      await user.keyboard(keys)
+      expect(screen.getByRole('button', { name })).toHaveClass('is-pressed')
+
+      await act(async () => {
+        vi.advanceTimersByTime(120)
+      })
+      expect(screen.getByRole('button', { name })).not.toHaveClass('is-pressed')
+    })
+
+    it('does not flash on a mouse click (the :active state covers that)', async () => {
+      const user = userEvent.setup()
+      render(<Keypad />)
+
+      await press(user, '5')
+
+      expect(screen.getByRole('button', { name: '5' })).not.toHaveClass('is-pressed')
+    })
+  })
+
   it('stops listening when unmounted', async () => {
     const user = userEvent.setup()
     const { unmount } = render(<Keypad />)
