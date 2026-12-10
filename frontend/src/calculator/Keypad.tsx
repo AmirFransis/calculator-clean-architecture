@@ -104,10 +104,19 @@ function useCalculationRequest(request: CalculationRequest | null, requestId: nu
 function useMainLineFit(text: string, showStart: boolean) {
   const ref = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState<Fit>({ size: 'lg', overflow: false })
+  const [fades, setFades] = useState({ left: false, right: false })
 
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) return undefined
+
+    // A soft fade marks each edge where digits are clipped.
+    const updateFades = () => {
+      const max = element.scrollWidth - element.clientWidth
+      const left = max > 1 && element.scrollLeft > 1
+      const right = max > 1 && element.scrollLeft < max - 1
+      setFades((current) => (current.left === left && current.right === right ? current : { left, right }))
+    }
 
     const refit = () => {
       const next = chooseFit((size) => {
@@ -117,16 +126,20 @@ function useMainLineFit(text: string, showStart: boolean) {
       element.dataset.size = next.size
       if (next.overflow) element.scrollLeft = showStart ? 0 : element.scrollWidth
       setFit((current) => (current.size === next.size && current.overflow === next.overflow ? current : next))
+      updateFades()
     }
 
     refit()
-    if (typeof ResizeObserver === 'undefined') return undefined
-    const observer = new ResizeObserver(refit)
-    observer.observe(element)
-    return () => observer.disconnect()
+    element.addEventListener('scroll', updateFades, { passive: true })
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(refit)
+    observer?.observe(element)
+    return () => {
+      element.removeEventListener('scroll', updateFades)
+      observer?.disconnect()
+    }
   }, [text, showStart])
 
-  return { ref, fit }
+  return { ref, fit, fades }
 }
 
 /**
@@ -174,7 +187,7 @@ export function Keypad() {
   const pending = isPending(state)
   const error = errorMessage(state)
   const text = displayText(state)
-  const { ref: mainLineRef, fit } = useMainLineFit(text, canCopy(state))
+  const { ref: mainLineRef, fit, fades } = useMainLineFit(text, canCopy(state))
   const resultValue = copyValue(state)
   const { copy, copied } = useCopy(resultValue)
 
@@ -213,7 +226,7 @@ export function Keypad() {
           ) : (
             <div
               ref={mainLineRef}
-              className="pc-scroll"
+              className={`pc-scroll${fades.left ? ' fade-l' : ''}${fades.right ? ' fade-r' : ''}`}
               role="status"
               aria-live="polite"
               aria-atomic="true"
