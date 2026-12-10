@@ -416,6 +416,61 @@ describe('Keypad: long results', () => {
   })
 })
 
+describe('Keypad: fade on clipped edges', () => {
+  beforeEach(() => {
+    calculateMock.mockReset()
+  })
+
+  /** Overflowing line (450px content in a 300px box) with a controllable scroll position. */
+  function overflowingLine() {
+    stubMainLineWidths({ lg: 900, md: 640, sm: 450 })
+    let position = 0
+    vi.spyOn(Element.prototype, 'scrollLeft', 'get').mockImplementation(() => position)
+    return {
+      scrollTo(value: number) {
+        position = value
+        fireEvent.scroll(mainLine())
+      },
+    }
+  }
+
+  it('fades only the right edge while a long result shows its start', async () => {
+    overflowingLine()
+    calculateMock.mockResolvedValue({ ok: true, result: '0.3333333333333333333333333333' })
+    const user = userEvent.setup()
+    render(<Keypad />)
+
+    await press(user, '1', 'Divide', '3', 'Equals')
+    await within(mainLine()).findByText('0.3333333333333333333333333333')
+
+    expect(mainLine()).toHaveClass('fade-r')
+    expect(mainLine()).not.toHaveClass('fade-l')
+  })
+
+  it('fades both edges in the middle and only the left edge at the end', async () => {
+    const line = overflowingLine()
+    const user = userEvent.setup()
+    render(<Keypad />)
+    await press(user, '1', '2', '3')
+
+    act(() => line.scrollTo(75))
+    expect(mainLine()).toHaveClass('fade-l')
+    expect(mainLine()).toHaveClass('fade-r')
+
+    act(() => line.scrollTo(150)) // max scroll = 450 - 300
+    expect(mainLine()).toHaveClass('fade-l')
+    expect(mainLine()).not.toHaveClass('fade-r')
+  })
+
+  it('shows no fade when the value fits', () => {
+    stubMainLineWidths({ lg: 100, md: 80, sm: 60 })
+    render(<Keypad />)
+
+    expect(mainLine()).not.toHaveClass('fade-l')
+    expect(mainLine()).not.toHaveClass('fade-r')
+  })
+})
+
 describe('Keypad: copy button', () => {
   const copyButton = () => screen.queryByRole('button', { name: 'Copy result' })
 
