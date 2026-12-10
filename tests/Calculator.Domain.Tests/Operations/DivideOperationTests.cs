@@ -31,10 +31,11 @@ public sealed class DivideOperationTests
         Assert.Equal(expected, result);
     }
 
-    public static TheoryData<decimal> ZeroDividendCases => new() { 5m, -5m, 0m };
+    // The divisor is always 0; these are the dividends. Includes 0, i.e. the 0 / 0 case.
+    public static TheoryData<decimal> DividendsDividedByZero => new() { 5m, -5m, 0m };
 
     [Theory]
-    [MemberData(nameof(ZeroDividendCases))]
+    [MemberData(nameof(DividendsDividedByZero))]
     public void Apply_DivisorIsZero_ThrowsDivisionByZeroException(decimal left)
     {
         Assert.Throws<DivisionByZeroException>(() => _sut.Apply(left, 0m));
