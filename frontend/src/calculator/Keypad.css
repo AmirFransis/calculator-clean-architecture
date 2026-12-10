@@ -94,6 +94,8 @@
 }
 .pc-copy:focus-visible {
   box-shadow: 0 0 0 2px var(--surface-display), 0 0 0 4px var(--focus);
+  outline: 2px solid transparent; /* painted as a real ring in forced-colors mode */
+  outline-offset: 2px;
 }
 
 .pc-copied {
@@ -153,6 +155,8 @@
 }
 .pc-scroll:focus-visible {
   box-shadow: 0 0 0 2px var(--surface-display), 0 0 0 4px var(--focus);
+  outline: 2px solid transparent; /* painted as a real ring in forced-colors mode */
+  outline-offset: 2px;
 }
 
 /* Error: danger-soft panel with a danger border; the main line becomes icon + short copy. */
@@ -306,6 +310,28 @@
 }
 .pc-key:focus-visible {
   box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus);
+  /* Forced-colors mode drops box-shadow but paints a transparent outline in the system colour,
+     so a focus ring still shows there. */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+/* Forced colors (Windows High Contrast): backgrounds are replaced by system colours, so give
+   keys and the display visible edges, and mark the selected operator with Highlight. */
+@media (forced-colors: active) {
+  .pc-key,
+  .pc-display,
+  .pc-copy {
+    border: 1px solid ButtonText;
+  }
+  .pc-key[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .pc-display.is-error {
+    border: 2px solid CanvasText;
+  }
 }
 
 /* Smaller screens: keys drop to 52px, everything else stays. */
