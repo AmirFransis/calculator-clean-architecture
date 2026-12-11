@@ -202,6 +202,7 @@ CLAUDE.md                    working conventions used during development
 
 **Tools**
 - Claude Code (VS Code extension, Claude Opus 5.5) – the coding agent: planning, implementation, tests, scripts.
+- Claude Design – designed the keypad UI (layout, states, tokens), handed to the agent as a visual spec.
 - Claude (chat) – a second model I used as an independent reviewer: I sent it the plan, code and test output at each checkpoint and challenged the agent's decisions based on that review.
 - Commits made by the agent carry a `Co-Authored-By: Claude` trailer, so AI involvement is visible in the git history.
 
@@ -209,8 +210,9 @@ CLAUDE.md                    working conventions used during development
 1. **Plan before code.** I started in plan mode and asked for structure, design decisions and open questions – no code. The plan went through three revisions before I approved it.
 2. **I set the direction.** I changed the scope from a console UI to React, and asked for pragmatic Clean Architecture + SOLID where every layer has a one-line justification and the model flags its own over-engineering.
 3. **CLAUDE.md first**, so the conventions (layer rules, TDD loop, naming, commit format) were fixed before any code.
-4. **TDD with proof.** I required the failing test output to be shown before every red commit. Commits stayed local; pushing was left to me.
+4. **TDD with proof.** I required the failing test output to be shown before every red commit. Commits stayed local; I pushed to GitHub myself.
 5. **Review checkpoints** after each layer: I read the git log and key files before letting work continue.
+6. **Feature branch for the redesign.** The keypad UI was built on `feat/keypad-ui`, so `main` stayed a passing, submittable fallback. I tested it in the browser and merged it myself.
 
 **Where I corrected or redirected the AI**
 - **DRY in the plan:** the first plan duplicated overflow handling in all four strategies. I asked to centralize it (Template Method in `OperationBase`) and to justify it against handling it in the service.
@@ -219,14 +221,23 @@ CLAUDE.md                    working conventions used during development
 - **Naming:** `ZeroDividendCases` was misleading (the divisor is zero, not the dividend), so I missed the 0/0 test while reviewing. Renamed.
 - **Testability:** the model said the 500 path couldn't be tested without an `ICalculatorService` interface. I suggested overriding DI registrations in `WebApplicationFactory` instead, and that became the test, with no new abstraction.
 - **Accepted a deviation:** `UnsupportedOperationException` → 500 rather than 400, on condition that it's documented.
-- **Display:** in a manual browser test, a 28-digit result wrapped mid-number. I considered rounding to 3 decimals and rejected it, because it would hide real results (0.0004 → 0.000) and undo the `decimal` decision.
+- **Display:** in a manual browser test, a 28-digit result wrapped mid-number. I considered rounding to 3 decimals and rejected it, because it would hide real results (0.0004 → 0.000) and undo the `decimal` decision. The redesign fixed it instead.
+- **Design handoff:** the Claude Design bundle computes in JavaScript (BigInt). I had the agent use the design as a visual spec only, so all arithmetic still goes through the API and the tested domain.
+- **Spec reading:** the agent claimed the design spec had no keyboard section, and that it made every key ignore presses while a request is pending. Both were wrong. I asked it to re-read the full spec, and it listed seven areas it had missed.
+- **Pending state:** AC cancels an in-flight request, so the user can't get stuck if the API hangs, with a test that a late response is discarded.
+- **Raw 400 messages:** rejected showing them. Operands are capped at decimal's precision at the source, and errors use short copy per the design's content rule.
+- **Minus sign:** U+2212 on the display, ASCII "-" for the API and the clipboard, with tests for all three.
+- **Chaining:** left to right, one API call per step, documented as having no operator precedence (2 + 3 × 4 = 20).
+- **Scope:** cut the ± key as out of scope (the task requires only four operations). Negative numbers still appear as results, and the minus-sign tests use a negative result instead.
 
 **What I verified myself**
-- Ran the test suites independently (Domain 49/49 before moving on).
+- Ran the test suites independently (Domain 49/49 before moving on, and the full suite before each merge).
 - Read the Divide test data: `0.3 / 0.1 = 3` (fails with `double`), 28-digit rounding of 1/3 and 2/3, underflow to 0, and 0/0.
 - Checked that the API uses `TryParse` + `InvariantCulture` and rejects `"99"` as an operation.
-- Ran the app in the browser: `0.1+0.2`, `10/0`, `abc`, overflow, `1/3`.
+- Ran the original form in the browser (`0.1+0.2`, `10/0`, `abc`, overflow, `1/3`), and then the keypad (chaining, division by zero, the long result, copy, keyboard input).
 - Ran `package.ps1` without the required files to confirm it fails.
+- Checked that the questionnaire and transcript are not tracked in git before pushing to GitHub.
 
 **What I learned**
-- 
+- Planning before coding made the biggest difference: most of my corrections happened in the plan, where they were cheap, not in the code.
+- The agent is most useful when it's challenged. Asking it to flag its own over-engineering, or to re-read the spec, consistently improved the result.
