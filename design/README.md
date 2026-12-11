@@ -7,7 +7,7 @@ A clean, single-screen calculator: a display on top and a 4-column keypad of rou
 ## Layout
 
 ```
- [ AC ] [ ⌫ ] [ ± ] [ ÷ ]
+ [ AC ] [ ⌫ ] [ ÷ ]
  [ 7  ] [ 8 ] [ 9 ] [ × ]
  [ 4  ] [ 5 ] [ 6 ] [ − ]
  [ 1  ] [ 2 ] [ 3 ] [ + ]
